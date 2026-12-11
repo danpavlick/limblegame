@@ -1,0 +1,2296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Limble Uptime Runner — 3D CMMS Runner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --limble-navy: #040723;
+      --limble-green: #baff42;
+      --limble-blue: #3898ec;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--limble-navy);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+
+    .game-root {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .stage-flash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease-out;
+      z-index: 8;
+    }
+
+    /* MODERN RUNNER FLOATING HUD */
+    .hud-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 15;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
+      gap: 8px;
+      padding: max(12px, env(safe-area-inset-top)) 14px 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-overlay.hidden-hud {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .rev-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 5px 13px 5px 5px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(4, 7, 35, 0.86), rgba(4, 7, 35, 0.72));
+      border: 1.5px solid rgba(186, 255, 66, 0.35);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+    }
+
+    .mult-badge {
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #3898ec, #1b65ba);
+      border: 1px solid rgba(147, 197, 253, 0.65);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      color: #fef08a;
+      line-height: 1;
+      box-shadow: 0 2px 10px rgba(56, 152, 236, 0.4);
+    }
+
+    .mult-badge.overdrive {
+      background: linear-gradient(180deg, #baff42, #7ad314);
+      border-color: #ecfccb;
+      color: var(--limble-navy);
+      box-shadow: 0 0 14px rgba(186, 255, 66, 0.7);
+    }
+
+    .rev-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .rev-amount {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(18px, 3.8vw, 25px);
+      font-weight: 800;
+      line-height: 1.04;
+      color: #ffffff;
+    }
+
+    .rev-rate {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--limble-green);
+      letter-spacing: 0.02em;
+    }
+
+    /* TOP CENTER: OVERDRIVE METER & HIGH SCORE */
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .meter-bar {
+      width: clamp(140px, 27vw, 240px);
+      height: 13px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(4, 7, 35, 0.82);
+      border: 1.5px solid rgba(186, 255, 66, 0.38);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3898ec, #baff42);
+      box-shadow: 0 0 12px rgba(186, 255, 66, 0.7);
+      transition: width 0.2s ease;
+    }
+
+    .highscore-tag {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: #fde68a;
+      text-shadow: 0 2px 8px rgba(4, 7, 35, 0.95);
+    }
+
+    .uptime-clock {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #e2e8f0;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(4, 7, 35, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* TOP RIGHT */
+    .hud-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 7px;
+      pointer-events: auto;
+    }
+
+    .bolt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 11px;
+      background: rgba(4, 7, 35, 0.82);
+      border: 1.5px solid rgba(251, 191, 36, 0.45);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 800;
+      color: #fde68a;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      background: rgba(4, 7, 35, 0.78);
+      color: #ffffff;
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover { background: rgba(18, 28, 72, 0.9); }
+    .icon-btn:active { transform: scale(0.92); }
+
+    /* PM SCAN TOAST */
+    .pm-toast {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-18px);
+      opacity: 0;
+      z-index: 16;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(4, 7, 35, 0.92);
+      border: 1.5px solid var(--limble-green);
+      box-shadow: 0 8px 26px rgba(186, 255, 66, 0.25);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--limble-green);
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.18s ease, transform 0.2s ease;
+    }
+
+    .pm-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .callout-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 14;
+    }
+
+    .float-pop {
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      transform: translate(-50%, 0);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      font-size: 20px;
+      text-shadow: 0 3px 12px rgba(4, 7, 35, 0.95);
+      white-space: nowrap;
+      animation: floatUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.88); }
+      25% { opacity: 1; transform: translate(-50%, -18px) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -72px) scale(1); }
+    }
+
+    /* SUBTLE BOTTOM CHEVRONS */
+    .swipe-hints {
+      position: absolute;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: clamp(96px, 26vw, 190px);
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .swipe-hints.hidden-hud { opacity: 0; }
+
+    .chevron-btn {
+      pointer-events: auto;
+      width: 58px;
+      height: 50px;
+      border-radius: 14px;
+      border: none;
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 28px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .chevron-btn:active {
+      background: rgba(186, 255, 66, 0.25);
+      color: var(--limble-green);
+      transform: scale(0.92);
+    }
+
+    /* =====================================================================
+       CLEAN, MINIMAL, LIMBLE-BRANDED INTRO SCREEN (FLOATING OVER LIVE 3D!)
+       ===================================================================== */
+    .intro-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(28px, env(safe-area-inset-top)) 20px max(26px, env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(4, 7, 35, 0.72) 0%, rgba(4, 7, 35, 0.14) 44%, rgba(4, 7, 35, 0.84) 100%);
+      transition: opacity 0.25s ease;
+    }
+
+    .intro-overlay.hidden { display: none; }
+
+    .intro-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    .limble-wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(4, 7, 35, 0.78);
+      border: 1.5px solid rgba(186, 255, 66, 0.45);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+      margin-bottom: 12px;
+    }
+
+    .limble-wordmark-text {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #ffffff;
+    }
+
+    .limble-wordmark-text span {
+      color: var(--limble-green);
+    }
+
+    .intro-title {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(34px, 8vw, 56px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.02;
+      color: #ffffff;
+      text-shadow: 0 6px 28px rgba(4, 7, 35, 0.9);
+    }
+
+    .intro-title em {
+      font-style: normal;
+      color: var(--limble-green);
+    }
+
+    .intro-bottom {
+      width: 100%;
+      max-width: 390px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .facility-toggle {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 5px;
+      border-radius: 14px;
+      background: rgba(4, 7, 35, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(10px);
+    }
+
+    .fac-pill {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1.5px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.15s ease;
+    }
+
+    .fac-pill.selected {
+      background: rgba(186, 255, 66, 0.14);
+      border-color: var(--limble-green);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(186, 255, 66, 0.18);
+    }
+
+    .fac-best {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--limble-green);
+    }
+
+    .play-cta {
+      width: 100%;
+      padding: 16px 24px;
+      border-radius: 15px;
+      border: none;
+      background: linear-gradient(180deg, #c6ff5e 0%, #9ce81d 100%);
+      color: var(--limble-navy);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 12px 34px rgba(186, 255, 66, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .play-cta:hover { filter: brightness(1.06); }
+    .play-cta:active { transform: scale(0.97); }
+
+    .intro-hint {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: rgba(226, 232, 240, 0.82);
+      text-shadow: 0 2px 8px rgba(4, 7, 35, 0.9);
+      text-align: center;
+    }
+
+    /* PAUSE & GAMEOVER MODALS */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(4, 7, 35, 0.78);
+      backdrop-filter: blur(8px);
+    }
+
+    .overlay.hidden { display: none; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      padding: 22px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(12, 20, 58, 0.96) 0%, rgba(4, 7, 35, 0.98) 100%);
+      border: 1.5px solid rgba(186, 255, 66, 0.34);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+      text-align: center;
+    }
+
+    .alarm-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.22);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      margin: 0 0 6px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .modal-sub {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .report-hero {
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(4, 7, 35, 0.8);
+      border: 1px solid rgba(186, 255, 66, 0.32);
+      margin-bottom: 12px;
+    }
+
+    .report-hero-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #94a3b8;
+    }
+
+    .report-hero-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(30px, 7vw, 40px);
+      font-weight: 800;
+      color: var(--limble-green);
+      margin: 2px 0;
+    }
+
+    .report-record { font-size: 12px; font-weight: 700; color: var(--limble-blue); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 15px;
+      text-align: left;
+    }
+
+    .stat-box {
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+    }
+
+    .stat-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .stat-val.green { color: var(--limble-green); }
+    .stat-val.blue { color: var(--limble-blue); }
+
+    .secondary-cta {
+      width: 100%;
+      margin-top: 8px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .secondary-cta:hover { background: rgba(255, 255, 255, 0.1); }
+  </style>
+</head>
+<body>
+  <div class="game-root" id="gameRoot">
+    <canvas id="gameCanvas"></canvas>
+    <div id="stageFlash" class="stage-flash"></div>
+
+    <!-- SLEEK FLOATING GAMEPLAY HUD -->
+    <header id="hudOverlay" class="hud-overlay hidden-hud">
+      <div class="hud-left">
+        <div class="rev-pill">
+          <div id="multBadge" class="mult-badge">x1</div>
+          <div class="rev-text">
+            <div id="revenueVal" class="rev-amount">$0</div>
+            <div id="rateVal" class="rev-rate">+$850/s</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="meter-bar" title="Limble Overdrive Meter">
+          <div id="meterFill" class="meter-fill"></div>
+        </div>
+        <div id="highScoreTag" class="highscore-tag">HIGH SCORE: $0</div>
+        <div id="uptimeClock" class="uptime-clock">00:00 · 0 PMs</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="bolt-pill">🔩 <span id="boltCount">x 0</span></div>
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound" title="Sound">🔊</button>
+        <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game" title="Pause">⏸</button>
+      </div>
+    </header>
+
+    <div id="pmToast" class="pm-toast">✓ LIMBLE PM COMPLETE</div>
+    <div id="calloutLayer" class="callout-layer"></div>
+
+    <div id="swipeHints" class="swipe-hints hidden-hud">
+      <button id="chevLeft" class="chevron-btn" type="button" aria-label="Move Left">«</button>
+      <button id="chevRight" class="chevron-btn" type="button" aria-label="Move Right">»</button>
+    </div>
+
+    <!-- CLEAN, LIMBLE-BRANDED INTRO SCREEN OVER LIVE 3D CAMERA -->
+    <div id="startOverlay" class="intro-overlay">
+      <div class="intro-hero">
+        <div class="limble-wordmark">
+          <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="#BAFF42"/>
+            <path d="M9 7H14.5V19.5H23V25H9V7Z" fill="#040723"/>
+            <rect x="18" y="7" width="5" height="9" rx="1.5" fill="#040723"/>
+          </svg>
+          <div class="limble-wordmark-text">LIMBLE <span>CMMS</span></div>
+        </div>
+        <h1 class="intro-title">UPTIME <em>RUNNER</em></h1>
+      </div>
+
+      <div class="intro-bottom">
+        <div class="facility-toggle" role="group" aria-label="Select Facility">
+          <button id="pickRefinery" class="fac-pill selected" type="button">
+            <span>🛢️ Process Refinery</span>
+            <span id="bestRefinery" class="fac-best">Best: $0</span>
+          </button>
+          <button id="pickPlant" class="fac-pill" type="button">
+            <span>🏭 Manufacturing</span>
+            <span id="bestPlant" class="fac-best">Best: $0</span>
+          </button>
+        </div>
+
+        <button id="startBtn" class="play-cta" type="button">TAP TO RUN</button>
+        <div class="intro-hint">Swipe or WASD · Hit green Limble PM gates · One crash ends the shift</div>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="modal-card" style="max-width: 340px;">
+        <h2 class="modal-title">Shift Paused</h2>
+        <p class="modal-sub">Your zero-downtime revenue streak is on hold.</p>
+        <button id="resumeBtn" class="play-cta" type="button" style="font-size: 15px; padding: 13px;">Resume Run</button>
+        <button id="pauseMenuBtn" class="secondary-cta" type="button">Change Facility</button>
+      </div>
+    </div>
+
+    <!-- UNEXPECTED DOWNTIME (GAME OVER) OVERLAY -->
+    <div id="gameOverOverlay" class="overlay hidden">
+      <div class="modal-card">
+        <div class="alarm-badge">🚨 UNEXPECTED DOWNTIME</div>
+        <h2 id="goTitle" class="modal-title">Line Halted</h2>
+        <p id="goReason" class="modal-sub">Collision triggered an unplanned facility shutdown.</p>
+
+        <div class="report-hero">
+          <div class="report-hero-label">Facility Revenue Earned</div>
+          <div id="goRevenue" class="report-hero-val">$0</div>
+          <div id="goRecord" class="report-record">Best: $0</div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Zero-Downtime Run</div>
+            <div id="goUptime" class="stat-val blue">00:00</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Limble PMs Closed</div>
+            <div id="goPms" class="stat-val green">0 PMs</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Peak Revenue Rate</div>
+            <div id="goPeakRate" class="stat-val">$0/s</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Parts Collected</div>
+            <div id="goBolts" class="stat-val green">🔩 0</div>
+          </div>
+        </div>
+
+        <button id="retryBtn" class="play-cta" type="button" style="font-size: 16px; padding: 14px;">Run Next Shift</button>
+        <button id="switchBtn" class="secondary-cta" type="button">Switch Facility</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // FACILITIES
+      // =========================================================================
+      const FACILITIES = {
+        refinery: {
+          id: 'refinery',
+          name: 'PROCESS REFINERY',
+          baseRate: 850,
+          fogColor: 0x24344e,
+          skyTop: '#0d1b38',
+          skyMid: '#2b456e',
+          skyHorizon: '#e59a5c',
+          sunColor: 0xffca85,
+          hemiSky: 0x9cc0ec,
+          hemiGround: 0x2b242a,
+          pmNames: [
+            'Pump P-104 Seal Check',
+            'Heat Exchanger HX-208',
+            'Compressor C-301 Lube',
+            'Storage Tank T-405 Gauge',
+            'Control Valve CV-112',
+            'Distillation Tower D-02'
+          ]
+        },
+        plant: {
+          id: 'plant',
+          name: 'MANUFACTURING PLANT',
+          baseRate: 720,
+          fogColor: 0x13223d,
+          skyTop: '#071126',
+          skyMid: '#152b54',
+          skyHorizon: '#2f568a',
+          sunColor: 0xe0f2fe,
+          hemiSky: 0xb0d0f8,
+          hemiGround: 0x1a2436,
+          pmNames: [
+            'CNC Mill M-204 Filter',
+            'Robotic Welder RW-09',
+            'Hydraulic Press HP-500',
+            'Conveyor Drive CD-12',
+            'Air Receiver AC-07',
+            'Assembly Sensor AS-44'
+          ]
+        }
+      };
+
+      const LANES = [-2.25, 0, 2.25];
+
+      // =========================================================================
+      // WEB AUDIO ENGINE
+      // =========================================================================
+      class SoundEngine {
+        constructor() { this.ctx = null; this.muted = false; }
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        }
+        toggleMute() { this.muted = !this.muted; return this.muted; }
+        tone(f1, f2, dur, type = 'sine', gainVal = 0.12, delay = 0) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(f1, now);
+          if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(gainVal, now + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+        lane() { this.tone(330, 480, 0.055, 'triangle', 0.075); }
+        jump() { this.tone(250, 590, 0.14, 'triangle', 0.12); }
+        slide() { this.tone(210, 88, 0.15, 'sawtooth', 0.06); }
+        bolt() {
+          this.tone(940, 1410, 0.075, 'sine', 0.085);
+          this.tone(1410, 1880, 0.09, 'sine', 0.07, 0.035);
+        }
+        pm(mult) {
+          const base = 470 + Math.min(mult, 15) * 28;
+          this.tone(base, base * 1.25, 0.09, 'triangle', 0.14);
+          this.tone(base * 1.5, base * 1.56, 0.13, 'sine', 0.13, 0.055);
+          this.tone(base * 2, base * 2.08, 0.16, 'sine', 0.11, 0.11);
+        }
+        overdrive() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, f * 1.04, 0.16, 'triangle', 0.13, i * 0.06));
+        }
+        crash() {
+          this.tone(150, 42, 0.34, 'sawtooth', 0.2);
+          this.tone(620, 390, 0.26, 'sawtooth', 0.14, 0.1);
+          this.tone(620, 390, 0.26, 'sawtooth', 0.14, 0.36);
+        }
+      }
+      const sfx = new SoundEngine();
+
+      // =========================================================================
+      // PROCEDURAL TEXTURES (INCLUDING LIMBLE GREEN LOGO SCANNER TEXTURE!)
+      // =========================================================================
+      function makeLimbleLogoTexture(bgHex = '#040723', withBorder = true) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext('2d');
+
+        // Background
+        g.fillStyle = bgHex;
+        g.fillRect(0, 0, 256, 256);
+
+        if (withBorder) {
+          g.strokeStyle = '#BAFF42';
+          g.lineWidth = 14;
+          g.strokeRect(10, 10, 236, 236);
+        }
+
+        // Subtle Limble Green radial glow behind emblem
+        const glow = g.createRadialGradient(128, 114, 10, 128, 114, 110);
+        glow.addColorStop(0, 'rgba(186, 255, 66, 0.32)');
+        glow.addColorStop(1, 'rgba(186, 255, 66, 0)');
+        g.fillStyle = glow;
+        g.fillRect(0, 0, 256, 256);
+
+        // Iconic Limble Green Geometric Logo Mark (#BAFF42)
+        g.fillStyle = '#BAFF42';
+        // Rounded outer square badge
+        g.beginPath();
+        g.roundRect(56, 36, 144, 134, 24);
+        g.fill();
+
+        // Cutout stylized "L" + accent bar inside badge
+        g.fillStyle = '#040723';
+        g.fillRect(82, 58, 28, 88);
+        g.fillRect(82, 120, 88, 26);
+        g.fillStyle = '#040723';
+        g.fillRect(136, 58, 34, 46);
+
+        // Bold "LIMBLE" text in Limble Green underneath
+        g.fillStyle = '#BAFF42';
+        g.font = '800 34px "Plus Jakarta Sans", sans-serif';
+        g.textAlign = 'center';
+        g.fillText('LIMBLE', 128, 214);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      function makeCatwalkTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#2b3648';
+        g.fillRect(0, 0, 512, 512);
+
+        // Center bright brushed diamond-plate lane
+        g.fillStyle = '#4f5f75';
+        g.fillRect(166, 0, 180, 512);
+        g.fillStyle = '#38465b';
+        for (let y = 0; y < 512; y += 16) {
+          for (let x = 176; x < 340; x += 20) {
+            g.fillRect(x + ((y / 16) % 2) * 8, y, 8, 3);
+          }
+        }
+        const sheen = g.createLinearGradient(166, 0, 346, 0);
+        sheen.addColorStop(0, 'rgba(15,23,42,0.42)');
+        sheen.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+        sheen.addColorStop(1, 'rgba(15,23,42,0.42)');
+        g.fillStyle = sheen;
+        g.fillRect(166, 0, 180, 512);
+
+        // Perforated grating side lanes
+        [24, 362].forEach((gx) => {
+          g.fillStyle = '#1b2638';
+          g.fillRect(gx, 0, 126, 512);
+          g.fillStyle = '#6f829c';
+          for (let y = 0; y < 512; y += 14) g.fillRect(gx, y, 126, 4);
+          g.fillStyle = '#4e5f78';
+          for (let x = gx; x <= gx + 126; x += 21) g.fillRect(x, 0, 4, 512);
+        });
+
+        // Crisp yellow/black safety striping along both edges
+        [0, 488].forEach((sx) => {
+          g.fillStyle = '#facc15';
+          g.fillRect(sx, 0, 24, 512);
+          g.fillStyle = '#0f172a';
+          for (let y = -32; y < 544; y += 32) {
+            g.beginPath();
+            g.moveTo(sx, y);
+            g.lineTo(sx + 24, y + 16);
+            g.lineTo(sx + 24, y + 32);
+            g.lineTo(sx, y + 16);
+            g.closePath();
+            g.fill();
+          }
+        });
+
+        [156, 346].forEach((sx) => {
+          g.fillStyle = '#eab308';
+          g.fillRect(sx, 0, 10, 512);
+          g.fillStyle = '#0f172a';
+          for (let y = 0; y < 512; y += 24) g.fillRect(sx, y, 10, 12);
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 22);
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      function makeHazardTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 128;
+        const g = c.getContext('2d');
+        g.fillStyle = '#facc15';
+        g.fillRect(0, 0, 256, 128);
+        g.fillStyle = '#111827';
+        for (let x = -128; x < 384; x += 48) {
+          g.beginPath();
+          g.moveTo(x, 0);
+          g.lineTo(x + 24, 0);
+          g.lineTo(x + 88, 128);
+          g.lineTo(x + 64, 128);
+          g.closePath();
+          g.fill();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function makeMetalTexture(baseHex, streakHex) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = baseHex;
+        g.fillRect(0, 0, 256, 256);
+        g.strokeStyle = 'rgba(15, 23, 42, 0.38)';
+        g.lineWidth = 3;
+        g.strokeRect(2, 2, 252, 124);
+        g.strokeRect(2, 130, 252, 124);
+        for (let i = 0; i < 40; i++) {
+          g.fillStyle = streakHex;
+          g.globalAlpha = 0.08 + (i % 4) * 0.03;
+          g.fillRect((i * 37) % 256, (i * 19) % 256, 8 + (i % 10), 28 + (i % 40));
+        }
+        g.globalAlpha = 1;
+        g.fillStyle = 'rgba(255,255,255,0.28)';
+        for (let x = 14; x < 248; x += 22) {
+          g.beginPath();
+          g.arc(x, 10, 2.2, 0, Math.PI * 2);
+          g.arc(x, 138, 2.2, 0, Math.PI * 2);
+          g.fill();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function makeSkyTexture(top, mid, horizon) {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 512;
+        const g = c.getContext('2d');
+        const grad = g.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0.0, top);
+        grad.addColorStop(0.42, mid);
+        grad.addColorStop(0.68, horizon);
+        grad.addColorStop(0.84, '#24293d');
+        grad.addColorStop(1.0, '#0f172a');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 512);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeSmokeStackTexture() {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 256;
+        const g = c.getContext('2d');
+        for (let i = 0; i < 8; i++) {
+          g.fillStyle = i % 2 === 0 ? '#ef4444' : '#f1f5f9';
+          g.fillRect(0, i * 32, 64, 32);
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      // =========================================================================
+      // DOM REFERENCES
+      // =========================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const gameRoot = document.getElementById('gameRoot');
+      const stageFlash = document.getElementById('stageFlash');
+      const calloutLayer = document.getElementById('calloutLayer');
+      const pmToast = document.getElementById('pmToast');
+      const hudOverlay = document.getElementById('hudOverlay');
+      const swipeHints = document.getElementById('swipeHints');
+
+      const multBadge = document.getElementById('multBadge');
+      const revenueVal = document.getElementById('revenueVal');
+      const rateVal = document.getElementById('rateVal');
+      const meterFill = document.getElementById('meterFill');
+      const highScoreTag = document.getElementById('highScoreTag');
+      const uptimeClock = document.getElementById('uptimeClock');
+      const boltCount = document.getElementById('boltCount');
+
+      const muteBtn = document.getElementById('muteBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const chevLeft = document.getElementById('chevLeft');
+      const chevRight = document.getElementById('chevRight');
+
+      const startOverlay = document.getElementById('startOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+
+      const pickRefinery = document.getElementById('pickRefinery');
+      const pickPlant = document.getElementById('pickPlant');
+      const bestRefinery = document.getElementById('bestRefinery');
+      const bestPlant = document.getElementById('bestPlant');
+      const startBtn = document.getElementById('startBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const pauseMenuBtn = document.getElementById('pauseMenuBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const switchBtn = document.getElementById('switchBtn');
+
+      const goTitle = document.getElementById('goTitle');
+      const goReason = document.getElementById('goReason');
+      const goRevenue = document.getElementById('goRevenue');
+      const goRecord = document.getElementById('goRecord');
+      const goUptime = document.getElementById('goUptime');
+      const goPms = document.getElementById('goPms');
+      const goPeakRate = document.getElementById('goPeakRate');
+      const goBolts = document.getElementById('goBolts');
+
+      // =========================================================================
+      // STORAGE & UI HELPERS
+      // =========================================================================
+      const STORAGE_KEY = 'limble_uptime_runner_3d_v3_bests';
+      function loadBests() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            return { refinery: Number(p.refinery) || 0, plant: Number(p.plant) || 0 };
+          }
+        } catch (e) {}
+        return { refinery: 0, plant: 0 };
+      }
+      function saveBest(id, val) {
+        const b = loadBests();
+        if (val > (b[id] || 0)) {
+          b[id] = Math.floor(val);
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(b)); } catch (e) {}
+          return { best: b[id], isNew: true };
+        }
+        return { best: b[id] || 0, isNew: false };
+      }
+      function formatMoney(n) { return '$' + Math.floor(n).toLocaleString('en-US'); }
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      }
+      function refreshBestLabels() {
+        const b = loadBests();
+        bestRefinery.textContent = 'Best: ' + formatMoney(b.refinery);
+        bestPlant.textContent = 'Best: ' + formatMoney(b.plant);
+        highScoreTag.textContent = 'HIGH SCORE: ' + formatMoney(b[state.facilityId] || 0);
+      }
+
+      let toastTimer = null;
+      function showBannerToast(msg) {
+        pmToast.textContent = msg;
+        pmToast.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => pmToast.classList.remove('show'), 1250);
+      }
+
+      function spawnFloatPop(text, color = '#baff42', leftPct = 50, topPct = 44) {
+        const el = document.createElement('div');
+        el.className = 'float-pop';
+        el.textContent = text;
+        el.style.color = color;
+        el.style.left = leftPct + '%';
+        el.style.top = topPct + '%';
+        calloutLayer.appendChild(el);
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 880);
+      }
+
+      function flashStage(color) {
+        stageFlash.style.background = color;
+        stageFlash.style.opacity = '0.35';
+        setTimeout(() => { stageFlash.style.opacity = '0'; }, 140);
+      }
+
+      // =========================================================================
+      // THREE.JS RENDERER, SCENE, LIGHTING & MATERIALS
+      // =========================================================================
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.22;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 220);
+
+      const hemiLight = new THREE.HemisphereLight(0x9cc0ec, 0x2b242a, 1.12);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xffca85, 1.45);
+      sunLight.position.set(-16, 28, -16);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      scene.add(sunLight);
+
+      const rimLight = new THREE.DirectionalLight(0x3898ec, 0.65);
+      rimLight.position.set(14, 9, 14);
+      scene.add(rimLight);
+
+      const catwalkLight = new THREE.PointLight(0xffe4b8, 1.25, 32);
+      catwalkLight.position.set(0, 5.2, -2);
+      scene.add(catwalkLight);
+
+      // Shared PBR Materials
+      const catwalkTex = makeCatwalkTexture();
+      const hazardTex = makeHazardTexture();
+      const steelTex = makeMetalTexture('#899bb0', '#5c412d');
+      const tankTex = makeMetalTexture('#a5b4c4', '#523b2a');
+      const smokeStackTex = makeSmokeStackTexture();
+      const limbleLogoTex = makeLimbleLogoTexture('#040723', true);
+      const limblePhoneTex = makeLimbleLogoTexture('#040723', false);
+
+      const matCatwalk = new THREE.MeshStandardMaterial({ map: catwalkTex, roughness: 0.52, metalness: 0.52 });
+      const matHazard = new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.42, metalness: 0.22 });
+      const matPipe = new THREE.MeshStandardMaterial({ map: steelTex, roughness: 0.3, metalness: 0.78 });
+      const matTank = new THREE.MeshStandardMaterial({ map: tankTex, roughness: 0.4, metalness: 0.58 });
+      const matDarkSteel = new THREE.MeshStandardMaterial({ color: 0x212c3f, roughness: 0.48, metalness: 0.72 });
+      const matYellowRail = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.38 });
+      const matRustPipe = new THREE.MeshStandardMaterial({ color: 0x94613f, roughness: 0.55, metalness: 0.5 });
+      const matWarmLight = new THREE.MeshBasicMaterial({ color: 0xfff5cc });
+      const matAmberGlow = new THREE.MeshBasicMaterial({ color: 0xffa62b });
+      const matLimbleGlow = new THREE.MeshBasicMaterial({ color: 0xbaff42 });
+      const matGoldBolt = new THREE.MeshStandardMaterial({
+        color: 0xfcd34d,
+        emissive: 0xea8c00,
+        emissiveIntensity: 0.75,
+        metalness: 0.9,
+        roughness: 0.14
+      });
+
+      const envGroup = new THREE.Group();
+      const dynamicGroup = new THREE.Group();
+      const fxGroup = new THREE.Group();
+      scene.add(envGroup, dynamicGroup, fxGroup);
+
+      const rackSegments = [];
+      const RACK_SPACING = 15;
+      const RACK_COUNT = 12;
+
+      // =========================================================================
+      // 3D PARTICLE SYSTEM (SPARKS, GOLD BURSTS, LIMBLE GREEN PM RING BURSTS!)
+      // =========================================================================
+      const particles = [];
+      const sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+
+      function burstParticles(x, y, z, colorHex, count = 16, spread = 5.5) {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        for (let i = 0; i < count; i++) {
+          const m = new THREE.Mesh(sparkGeo, mat);
+          m.position.set(x, y, z);
+          fxGroup.add(m);
+          particles.push({
+            mesh: m,
+            vx: (Math.random() - 0.5) * spread * 2,
+            vy: 2.5 + Math.random() * spread,
+            vz: (Math.random() - 0.5) * spread * 2,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      // =========================================================================
+      // STYLIZED MODERN 3D TECHNICIAN (HARD HAT + WRENCH + LIMBLE GREEN LOGO PHONE)
+      // =========================================================================
+      const techRig = new THREE.Group();
+      scene.add(techRig);
+      const techBody = new THREE.Group();
+      techRig.add(techBody);
+
+      // Ground contact shadow disc (adds crisp grounded arcade polish!)
+      const shadowDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.68, 18),
+        new THREE.MeshBasicMaterial({ color: 0x040723, transparent: true, opacity: 0.5 })
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = 0.03;
+      techRig.add(shadowDisc);
+
+      const matJacket = new THREE.MeshStandardMaterial({ color: 0xd9f93d, roughness: 0.4 });
+      const matOrangeSleeve = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.42 });
+      const matReflective = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x94a3b8, emissiveIntensity: 0.45, roughness: 0.2 });
+      const matDenim = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.65 });
+      const matBoot = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+      const matBelt = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.6 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.94, 0.44), matJacket);
+      torso.position.y = 1.48;
+      torso.castShadow = true;
+      techBody.add(torso);
+
+      const rBand1 = new THREE.Mesh(new THREE.BoxGeometry(0.81, 0.1, 0.46), matReflective);
+      rBand1.position.y = 1.63;
+      const rBand2 = new THREE.Mesh(new THREE.BoxGeometry(0.81, 0.1, 0.46), matReflective);
+      rBand2.position.y = 1.32;
+      const rVertL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.78, 0.46), matReflective);
+      rVertL.position.set(-0.2, 1.54, 0);
+      const rVertR = rVertL.clone();
+      rVertR.position.x = 0.2;
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.83, 0.16, 0.48), matBelt);
+      belt.position.y = 1.02;
+      techBody.add(rBand1, rBand2, rVertL, rVertR, belt);
+
+      // Head & Hard Hat
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 16), new THREE.MeshStandardMaterial({ color: 0xedb990, roughness: 0.55 }));
+      head.position.y = 2.18;
+      techBody.add(head);
+
+      const hatMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, metalness: 0.14 });
+      const hatDome = new THREE.Mesh(new THREE.SphereGeometry(0.31, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hatMat);
+      hatDome.position.y = 2.24;
+      const hatRidge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.46), hatMat);
+      hatRidge.position.y = 2.51;
+      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.045, 18), hatMat);
+      hatBrim.position.set(0, 2.24, -0.04);
+      const hatEmblem = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.13, 0.04), matLimbleGlow);
+      hatEmblem.position.set(0, 2.36, 0.3);
+      techBody.add(hatDome, hatRidge, hatBrim, hatEmblem);
+
+      function buildLeg(xOff) {
+        const lg = new THREE.Group();
+        lg.position.set(xOff, 0.96, 0);
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.48, 0.27), matDenim);
+        upper.position.y = -0.24;
+        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.32, 0.28), matOrangeSleeve);
+        cuff.position.y = -0.62;
+        const cuffStripe = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.08, 0.29), matJacket);
+        cuffStripe.position.y = -0.62;
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.2, 0.42), matBoot);
+        boot.position.set(0, -0.86, -0.06);
+        lg.add(upper, cuff, cuffStripe, boot);
+        return lg;
+      }
+      const leftLeg = buildLeg(-0.2);
+      const rightLeg = buildLeg(0.2);
+      techBody.add(leftLeg, rightLeg);
+
+      // Left Arm + Wrench
+      const leftArm = new THREE.Group();
+      leftArm.position.set(-0.52, 1.82, 0);
+      const lSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.66, 0.22), matOrangeSleeve);
+      lSleeve.position.y = -0.28;
+      const lCuff = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.1, 0.23), matReflective);
+      lCuff.position.y = -0.45;
+      leftArm.add(lSleeve, lCuff);
+
+      const wrenchGroup = new THREE.Group();
+      wrenchGroup.position.set(-0.08, -0.62, -0.1);
+      const wShaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.68), matPipe);
+      const wJaw = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 8, 12, Math.PI * 1.45), matPipe);
+      wJaw.position.set(0, 0, -0.37);
+      wJaw.rotation.x = Math.PI / 2;
+      wrenchGroup.add(wShaft, wJaw);
+      leftArm.add(wrenchGroup);
+      techBody.add(leftArm);
+
+      // Right Arm + Ruggedized Mobile Phone showing LIMBLE GREEN LOGO!
+      const rightArm = new THREE.Group();
+      rightArm.position.set(0.52, 1.82, 0);
+      const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.66, 0.22), matOrangeSleeve);
+      rSleeve.position.set(0, -0.24, -0.1);
+      rSleeve.rotation.x = 0.5;
+      rightArm.add(rSleeve);
+
+      const phoneScreenMat = new THREE.MeshBasicMaterial({ map: limblePhoneTex });
+      const phoneMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.44, 0.06),
+        [matDarkSteel, matDarkSteel, matDarkSteel, matDarkSteel, phoneScreenMat, phoneScreenMat]
+      );
+      phoneMesh.position.set(0.08, -0.34, -0.38);
+      phoneMesh.rotation.set(-0.24, -0.22, 0);
+      rightArm.add(phoneMesh);
+      techBody.add(rightArm);
+
+      // Auto-PM Green Laser Scan Cone
+      const scanCone = new THREE.Mesh(
+        new THREE.ConeGeometry(1.15, 3.8, 14, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xbaff42, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      scanCone.rotation.x = -Math.PI / 2;
+      scanCone.position.set(0.55, 1.55, -2.1);
+      scanCone.visible = false;
+      techRig.add(scanCone);
+
+      // Overdrive Aura Ring
+      const overdriveRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.07, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xbaff42, transparent: true, opacity: 0.85 })
+      );
+      overdriveRing.rotation.x = Math.PI / 2;
+      overdriveRing.position.y = 0.12;
+      overdriveRing.visible = false;
+      techRig.add(overdriveRing);
+
+      // =========================================================================
+      // ENVIRONMENT BUILDER
+      // =========================================================================
+      function clearGroup(grp) {
+        while (grp.children.length > 0) grp.remove(grp.children[0]);
+      }
+
+      function buildEnvironment(facilityId) {
+        clearGroup(envGroup);
+        rackSegments.length = 0;
+
+        const fac = FACILITIES[facilityId];
+        scene.fog = new THREE.FogExp2(fac.fogColor, 0.0108);
+        hemiLight.color.setHex(fac.hemiSky);
+        hemiLight.groundColor.setHex(fac.hemiGround);
+        sunLight.color.setHex(fac.sunColor);
+
+        // Rich Gradient Sky Dome
+        const skyDome = new THREE.Mesh(
+          new THREE.SphereGeometry(175, 24, 16),
+          new THREE.MeshBasicMaterial({
+            map: makeSkyTexture(fac.skyTop, fac.skyMid, fac.skyHorizon),
+            side: THREE.BackSide,
+            fog: false
+          })
+        );
+        envGroup.add(skyDome);
+
+        // Main Elevated Catwalk Deck
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.35, 230), matCatwalk);
+        deck.position.set(0, -0.175, -90);
+        deck.receiveShadow = true;
+        envGroup.add(deck);
+
+        // Lower Yard
+        const yard = new THREE.Mesh(
+          new THREE.PlaneGeometry(250, 260),
+          new THREE.MeshStandardMaterial({ color: 0x141d2e, roughness: 0.92 })
+        );
+        yard.rotation.x = -Math.PI / 2;
+        yard.position.set(0, -4.5, -90);
+        envGroup.add(yard);
+
+        // Continuous Yellow Handrails & Side Pipelines
+        [-3.82, 3.82].forEach((rx) => {
+          const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 230, 8), matYellowRail);
+          topRail.rotation.x = Math.PI / 2;
+          topRail.position.set(rx, 1.25, -90);
+          const midRail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 230, 8), matYellowRail);
+          midRail.rotation.x = Math.PI / 2;
+          midRail.position.set(rx, 0.68, -90);
+          const kickPlate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 230), matDarkSteel);
+          kickPlate.position.set(rx, 0.11, -90);
+          envGroup.add(topRail, midRail, kickPlate);
+
+          const sidePipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 230, 10), matPipe);
+          sidePipe1.rotation.x = Math.PI / 2;
+          sidePipe1.position.set(rx + (rx < 0 ? -0.65 : 0.65), 0.32, -90);
+          const sidePipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 230, 10), matRustPipe);
+          sidePipe2.rotation.x = Math.PI / 2;
+          sidePipe2.position.set(rx + (rx < 0 ? -1.18 : 1.18), 0.1, -90);
+          envGroup.add(sidePipe1, sidePipe2);
+        });
+
+        if (facilityId === 'refinery') {
+          const overheadPipes = [
+            { x: -3.2, y: 6.45, r: 0.34, mat: matPipe },
+            { x: -2.25, y: 6.55, r: 0.26, mat: matRustPipe },
+            { x: -1.3, y: 6.48, r: 0.36, mat: matPipe },
+            { x: -0.2, y: 6.52, r: 0.3, mat: matPipe },
+            { x: 0.9, y: 6.48, r: 0.35, mat: matRustPipe },
+            { x: 2.0, y: 6.55, r: 0.28, mat: matPipe },
+            { x: 3.05, y: 6.45, r: 0.34, mat: matPipe }
+          ];
+          overheadPipes.forEach((p) => {
+            const pipe = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, 230, 10), p.mat);
+            pipe.rotation.x = Math.PI / 2;
+            pipe.position.set(p.x, p.y, -90);
+            envGroup.add(pipe);
+          });
+
+          // Distant Refinery Flare Stack & Red-White Smokestack
+          const flareGrp = new THREE.Group();
+          flareGrp.position.set(-20, -4.5, -125);
+          const lattice = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.35, 42, 8), matDarkSteel);
+          lattice.position.y = 21;
+          const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(2.4, 7.8, 10), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+          flameOuter.position.y = 44.5;
+          flameOuter.name = 'flareFlame';
+          const flameCore = new THREE.Mesh(new THREE.ConeGeometry(1.15, 4.4, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          flameCore.position.y = 43.2;
+          flareGrp.add(lattice, flameOuter, flameCore);
+          envGroup.add(flareGrp);
+
+          const stack = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.95, 1.45, 36, 12),
+            new THREE.MeshStandardMaterial({ map: smokeStackTex, roughness: 0.6 })
+          );
+          stack.position.set(19, 13.5, -118);
+          envGroup.add(stack);
+        } else {
+          [-4.2, 4.2].forEach((cx) => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.7, 230), matYellowRail);
+            rail.position.set(cx, 6.4, -90);
+            envGroup.add(rail);
+          });
+        }
+
+        for (let i = 0; i < RACK_COUNT; i++) {
+          const seg = createRackSegment(facilityId, i);
+          seg.position.z = 8 - i * RACK_SPACING;
+          envGroup.add(seg);
+          rackSegments.push(seg);
+        }
+      }
+
+      function createRackSegment(facilityId, idx) {
+        const g = new THREE.Group();
+
+        for (let pz = -5; pz <= 5; pz += 5) {
+          [-3.82, 3.82].forEach((px) => {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.25, 6), matYellowRail);
+            post.position.set(px, 0.625, pz);
+            g.add(post);
+          });
+        }
+
+        const colL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 11.5, 0.42), matDarkSteel);
+        colL.position.set(-4.35, 1.3, 0);
+        const colR = colL.clone();
+        colR.position.x = 4.35;
+        g.add(colL, colR);
+
+        const braceL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.8, 0.2), matDarkSteel);
+        braceL.position.set(-3.7, 5.2, 0);
+        braceL.rotation.z = -Math.PI / 4;
+        const braceR = braceL.clone();
+        braceR.position.x = 3.7;
+        braceR.rotation.z = Math.PI / 4;
+        g.add(braceL, braceR);
+
+        const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.42, 0.36), matHazard);
+        crossBeam.position.set(0, 5.85, 0);
+        const lightTube = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.11, 0.18), matWarmLight);
+        lightTube.position.set(0, 5.58, 0);
+        g.add(crossBeam, lightTube);
+
+        if (facilityId === 'refinery') {
+          if (idx % 2 === 0) {
+            const plat = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.25, 6.2), matDarkSteel);
+            plat.position.set(-8.6, -0.35, -3);
+            const vessel = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 4.6, 16), matTank);
+            vessel.rotation.z = Math.PI / 2;
+            vessel.position.set(-8.4, 1.35, -3);
+            const capL = new THREE.Mesh(new THREE.SphereGeometry(1.35, 14, 10), matPipe);
+            capL.position.set(-6.1, 1.35, -3);
+            const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 8, 14), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
+            wheel.position.set(-5.8, 1.35, -1.7);
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), matWarmLight);
+            lamp.position.set(-5.6, 3.6, -2.5);
+            g.add(plat, vessel, capL, wheel, lamp);
+          } else {
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 19, 16), matTank);
+            col.position.set(-10.5, 5.0, -2);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(1.75, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), matPipe);
+            dome.position.set(-10.5, 14.5, -2);
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.08, 6, 18), matYellowRail);
+            ring1.rotation.x = Math.PI / 2;
+            ring1.position.set(-10.5, 5.5, -2);
+            const ring2 = ring1.clone();
+            ring2.position.y = 11.5;
+            const light = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), matAmberGlow);
+            light.position.set(-8.6, 7.2, -1);
+            g.add(col, dome, ring1, ring2, light);
+          }
+
+          if (idx % 2 === 0) {
+            const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 7.6, 18), matTank);
+            tank.position.set(10.4, -0.5, -4);
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(3.55, 1.1, 18), matPipe);
+            roof.position.set(10.4, 3.85, -4);
+            const rail = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.06, 6, 20), matYellowRail);
+            rail.rotation.x = Math.PI / 2;
+            rail.position.set(10.4, 3.65, -4);
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), matWarmLight);
+            lamp.position.set(6.8, 3.2, -3.5);
+            g.add(tank, roof, rail, lamp);
+          } else {
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.65, 18, 14), matTank);
+            tower.position.set(11.5, 4.5, -3);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.08, 6, 16), matYellowRail);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(11.5, 8.8, -3);
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), matAmberGlow);
+            lamp.position.set(9.7, 9.2, -2);
+            g.add(tower, ring, lamp);
+          }
+        } else {
+          [-9.2, 9.2].forEach((mx, sideIdx) => {
+            const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.4, 5.2), matTank);
+            base.position.set(mx, 1.2, -3);
+            const screen = new THREE.Mesh(
+              new THREE.BoxGeometry(0.18, 1.1, 1.8),
+              new THREE.MeshBasicMaterial({ color: (idx + sideIdx) % 2 === 0 ? 0x3898ec : 0xbaff42 })
+            );
+            screen.position.set(mx + (mx < 0 ? 2.15 : -2.15), 1.8, -2.5);
+            g.add(base, screen);
+          });
+        }
+
+        return g;
+      }
+
+      // =========================================================================
+      // COLLECTIBLES, OBSTACLES & LIMBLE GREEN LOGO PM SCANNER GATES
+      // =========================================================================
+      const boltGeo = new THREE.TorusGeometry(0.42, 0.18, 6, 6);
+
+      function createGoldenBoltMesh() {
+        return new THREE.Mesh(boltGeo, matGoldBolt);
+      }
+
+      function createBarricadeMesh() {
+        const g = new THREE.Group();
+        const board1 = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.42, 0.16), matHazard);
+        board1.position.y = 1.05;
+        const board2 = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.34, 0.16), matHazard);
+        board2.position.y = 0.52;
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 0.65), matDarkSteel);
+        legL.position.set(-0.82, 0.67, 0);
+        const legR = legL.clone();
+        legR.position.x = 0.82;
+        const beaconL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), matAmberGlow);
+        beaconL.position.set(-0.78, 1.42, 0);
+        const beaconR = beaconL.clone();
+        beaconR.position.x = 0.78;
+        g.add(board1, board2, legL, legR, beaconL, beaconR);
+        return g;
+      }
+
+      function createLowSteamPipeMesh() {
+        const g = new THREE.Group();
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.25, 12), matPipe);
+        pipe.rotation.z = Math.PI / 2;
+        pipe.position.y = 0.62;
+        const flangeL = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.12, 12), matRustPipe);
+        flangeL.rotation.z = Math.PI / 2;
+        flangeL.position.set(-0.85, 0.62, 0);
+        const flangeR = flangeL.clone();
+        flangeR.position.x = 0.85;
+        const steam = new THREE.Mesh(
+          new THREE.SphereGeometry(0.56, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.58 })
+        );
+        steam.position.set(0, 1.18, 0);
+        steam.name = 'steamCloud';
+        g.add(pipe, flangeL, flangeR, steam);
+        return g;
+      }
+
+      function createBrokenPipeArchMesh() {
+        const g = new THREE.Group();
+        const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.4, 10), matPipe);
+        postL.position.set(-1.05, 1.2, 0);
+        const postR = postL.clone();
+        postR.position.x = 1.05;
+        const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.3, 12), matPipe);
+        topBar.rotation.z = Math.PI / 2;
+        topBar.position.y = 2.05;
+        const warnBand = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.28, 0.62), matHazard);
+        warnBand.position.y = 2.05;
+        g.add(postL, postR, topBar, warnBand);
+        return g;
+      }
+
+      function createLimblePmScannerMesh() {
+        // Upgraded PM Scanner Gate displaying the Limble Logo in Limble Green (#BAFF42)!
+        const g = new THREE.Group();
+
+        // Glowing green floor scan pad
+        const pad = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.05, 4.2),
+          new THREE.MeshBasicMaterial({ color: 0xbaff42, transparent: true, opacity: 0.26, side: THREE.DoubleSide })
+        );
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.y = 0.05;
+
+        // Sleek Scanner Portal Frame in Limble Green
+        const archMat = new THREE.MeshBasicMaterial({ color: 0xbaff42, transparent: true, opacity: 0.9 });
+        const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.75, 0.11), archMat);
+        pillarL.position.set(-0.98, 1.375, 0);
+        const pillarR = pillarL.clone();
+        pillarR.position.x = 0.98;
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.14, 0.14), archMat);
+        topBeam.position.set(0, 2.75, 0);
+
+        // Floating, Rotating Limble Green Logo Hologram Badge right inside the PM scanner!
+        const badgeMat = new THREE.MeshBasicMaterial({ map: limbleLogoTex, side: THREE.DoubleSide });
+        const logoBadge = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.12, 0.08), [
+          matLimbleGlow, matLimbleGlow, matLimbleGlow, matLimbleGlow, badgeMat, badgeMat
+        ]);
+        logoBadge.position.set(0, 1.55, 0);
+        logoBadge.name = 'limbleBadge';
+
+        g.add(pad, pillarL, pillarR, topBeam, logoBadge);
+        return g;
+      }
+
+      // =========================================================================
+      // GAME STATE (ONE COLLISION ENDS THE RUN!)
+      // =========================================================================
+      const state = {
+        mode: 'MENU', // MENU | PLAYING | PAUSED | GAMEOVER
+        facilityId: 'refinery',
+        rafId: null,
+        lastTs: 0,
+        menuTime: 0,
+        elapsed: 0,
+        speed: 22,
+        revenue: 0,
+        peakRate: 0,
+        multiplier: 1,
+        pmCompleted: 0,
+        bolts: 0,
+        overdriveCharge: 0,
+        overdriveTimer: 0,
+        shakeTimer: 0,
+        tech: {
+          lane: 1,
+          x: 0,
+          y: 0,
+          vy: 0,
+          onGround: true,
+          slideTimer: 0,
+          pmAnimTimer: 0,
+          stride: 0
+        },
+        obstacles: [],
+        pmZones: [],
+        boltItems: [],
+        nextWaveDist: 16
+      };
+
+      function resize() {
+        const rect = gameRoot.getBoundingClientRect();
+        const w = Math.max(300, Math.floor(rect.width));
+        const h = Math.max(240, Math.floor(rect.height));
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+      }
+
+      function selectFacility(id) {
+        state.facilityId = id;
+        pickRefinery.classList.toggle('selected', id === 'refinery');
+        pickPlant.classList.toggle('selected', id === 'plant');
+        buildEnvironment(id);
+        refreshBestLabels();
+      }
+
+      function resetRun() {
+        clearGroup(dynamicGroup);
+        clearGroup(fxGroup);
+        particles.length = 0;
+        state.obstacles = [];
+        state.pmZones = [];
+        state.boltItems = [];
+
+        const fac = FACILITIES[state.facilityId];
+        state.elapsed = 0;
+        state.speed = 22;
+        state.revenue = 0;
+        state.peakRate = fac.baseRate;
+        state.multiplier = 1;
+        state.pmCompleted = 0;
+        state.bolts = 0;
+        state.overdriveCharge = 0;
+        state.overdriveTimer = 0;
+        state.shakeTimer = 0;
+
+        state.tech.lane = 1;
+        state.tech.x = 0;
+        state.tech.y = 0;
+        state.tech.vy = 0;
+        state.tech.onGround = true;
+        state.tech.slideTimer = 0;
+        state.tech.pmAnimTimer = 0;
+        state.tech.stride = 0;
+
+        techRig.position.set(0, 0, 0);
+        techBody.scale.set(1, 1, 1);
+        techBody.rotation.set(0, 0, 0);
+        scanCone.visible = false;
+        overdriveRing.visible = false;
+
+        state.nextWaveDist = 18;
+        updateHud();
+      }
+
+      function startGame() {
+        sfx.init();
+        buildEnvironment(state.facilityId);
+        resetRun();
+        state.mode = 'PLAYING';
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        hudOverlay.classList.remove('hidden-hud');
+        swipeHints.classList.remove('hidden-hud');
+        state.lastTs = performance.now();
+        scheduleLoop();
+      }
+
+      function pauseGame() {
+        if (state.mode !== 'PLAYING') return;
+        state.mode = 'PAUSED';
+        pauseOverlay.classList.remove('hidden');
+      }
+
+      function resumeGame() {
+        if (state.mode !== 'PAUSED') return;
+        sfx.init();
+        state.mode = 'PLAYING';
+        pauseOverlay.classList.add('hidden');
+        state.lastTs = performance.now();
+        scheduleLoop();
+      }
+
+      function showMenu() {
+        state.mode = 'MENU';
+        pauseOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        startOverlay.classList.remove('hidden');
+        hudOverlay.classList.add('hidden-hud');
+        swipeHints.classList.add('hidden-hud');
+        refreshBestLabels();
+        state.lastTs = performance.now();
+        scheduleLoop();
+      }
+
+      function triggerGameOver(reason) {
+        state.mode = 'GAMEOVER';
+        sfx.crash();
+        flashStage('#ef4444');
+        burstParticles(state.tech.x, state.tech.y + 1.2, 0, 0xef4444, 24, 7.5);
+        burstParticles(state.tech.x, state.tech.y + 1.2, 0, 0xfacc15, 14, 6.5);
+        updateHud();
+
+        const fac = FACILITIES[state.facilityId];
+        const rec = saveBest(state.facilityId, state.revenue);
+
+        goTitle.textContent = fac.name + ' Halted';
+        goReason.textContent = reason;
+        goRevenue.textContent = formatMoney(state.revenue);
+        goRecord.textContent = rec.isNew
+          ? '🏆 NEW RECORD! (' + formatMoney(rec.best) + ')'
+          : 'Facility Best: ' + formatMoney(rec.best);
+        goUptime.textContent = formatTime(state.elapsed);
+        goPms.textContent = state.pmCompleted + ' PMs';
+        goPeakRate.textContent = formatMoney(state.peakRate) + '/s';
+        goBolts.textContent = '🔩 ' + state.bolts;
+
+        setTimeout(() => {
+          if (state.mode === 'GAMEOVER') {
+            gameOverOverlay.classList.remove('hidden');
+            refreshBestLabels();
+          }
+        }, 320);
+      }
+
+      // =========================================================================
+      // WAVE SPAWNER
+      // =========================================================================
+      function spawnWave() {
+        const z = -98;
+        const fac = FACILITIES[state.facilityId];
+        const openLane = Math.floor(Math.random() * 3);
+        const otherLanes = [0, 1, 2].filter((l) => l !== openLane);
+
+        const numObs = Math.random() < 0.58 ? 2 : 1;
+        for (let i = 0; i < numObs; i++) {
+          const lane = otherLanes[i];
+          const r = Math.random();
+          let kind = 'barricade';
+          let mesh;
+          if (r < 0.36) { kind = 'barricade'; mesh = createBarricadeMesh(); }
+          else if (r < 0.72) { kind = 'lowPipe'; mesh = createLowSteamPipeMesh(); }
+          else { kind = 'highArch'; mesh = createBrokenPipeArchMesh(); }
+          mesh.position.set(LANES[lane], 0, z);
+          dynamicGroup.add(mesh);
+          state.obstacles.push({ mesh, lane, z, kind });
+        }
+
+        if (Math.random() < 0.48) {
+          const pmMesh = createLimblePmScannerMesh();
+          pmMesh.position.set(LANES[openLane], 0, z);
+          dynamicGroup.add(pmMesh);
+          const taskName = fac.pmNames[Math.floor(Math.random() * fac.pmNames.length)];
+          state.pmZones.push({ mesh: pmMesh, lane: openLane, z, taskName, done: false });
+        } else {
+          for (let b = 0; b < 5; b++) {
+            const bm = createGoldenBoltMesh();
+            const bz = z + (b - 2) * 2.5;
+            bm.position.set(LANES[openLane], 0.95, bz);
+            dynamicGroup.add(bm);
+            state.boltItems.push({ mesh: bm, lane: openLane, z: bz, y: 0.95, collected: false });
+          }
+        }
+      }
+
+      // =========================================================================
+      // PURE MOVEMENT CONTROLS
+      // =========================================================================
+      function moveLane(dir) {
+        if (state.mode !== 'PLAYING') return;
+        sfx.init();
+        const next = Math.max(0, Math.min(2, state.tech.lane + dir));
+        if (next !== state.tech.lane) {
+          state.tech.lane = next;
+          sfx.lane();
+        }
+      }
+
+      function doJump() {
+        if (state.mode !== 'PLAYING') return;
+        sfx.init();
+        if (state.tech.onGround) {
+          state.tech.vy = 11.8;
+          state.tech.onGround = false;
+          state.tech.slideTimer = 0;
+          sfx.jump();
+          burstParticles(state.tech.x, 0.15, 0.2, 0xcbd5e1, 6, 2.2);
+        }
+      }
+
+      function doSlide() {
+        if (state.mode !== 'PLAYING') return;
+        sfx.init();
+        if (!state.tech.onGround) state.tech.vy = Math.min(state.tech.vy, -13.5);
+        state.tech.slideTimer = 0.56;
+        sfx.slide();
+      }
+
+      // =========================================================================
+      // UPDATE PARTICLES & ANIMATED MENU CAMERA
+      // =========================================================================
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            fxGroup.remove(p.mesh);
+            particles.splice(i, 1);
+            continue;
+          }
+          p.vy -= 14 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.x += dt * 8;
+          p.mesh.rotation.y += dt * 8;
+          const s = Math.max(0.01, p.life / p.maxLife);
+          p.mesh.scale.set(s, s, s);
+        }
+      }
+
+      function updateMenuPreview(dt) {
+        state.menuTime += dt;
+        const dz = 10 * dt;
+        catwalkTex.offset.y -= dz * 0.095;
+        for (let i = 0; i < rackSegments.length; i++) {
+          rackSegments[i].position.z += dz;
+          if (rackSegments[i].position.z > 15) rackSegments[i].position.z -= RACK_COUNT * RACK_SPACING;
+        }
+        const flare = envGroup.getObjectByName('flareFlame', true);
+        if (flare) {
+          const fScale = 0.85 + Math.sin(state.menuTime * 14) * 0.18;
+          flare.scale.set(fScale, 0.9 + Math.cos(state.menuTime * 10) * 0.16, fScale);
+        }
+
+        // Idle heroic jog & gentle cinematic camera sway on title screen!
+        const sw = Math.sin(state.menuTime * 7.5) * 0.55;
+        leftLeg.rotation.x = sw;
+        rightLeg.rotation.x = -sw;
+        leftArm.rotation.x = -sw * 0.45;
+        rightArm.rotation.x = -0.3 + sw * 0.2;
+        techRig.position.set(0, Math.abs(Math.sin(state.menuTime * 7.5)) * 0.08, 0);
+        techBody.rotation.x = 0.08;
+
+        camera.fov = 55;
+        camera.updateProjectionMatrix();
+        camera.position.set(Math.sin(state.menuTime * 0.45) * 1.35, 3.85 + Math.cos(state.menuTime * 0.35) * 0.2, 6.4);
+        camera.lookAt(0, 2.0, -16);
+      }
+
+      // =========================================================================
+      // GAMEPLAY UPDATE LOOP
+      // =========================================================================
+      function updateGameplay(dt) {
+        const fac = FACILITIES[state.facilityId];
+        state.elapsed += dt;
+
+        const targetSpeed = Math.min(41, 22 + state.elapsed * 0.27);
+        state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 2);
+        const dz = state.speed * dt;
+        catwalkTex.offset.y -= dz * 0.095;
+
+        // Overdrive
+        const isOverdrive = state.overdriveTimer > 0;
+        if (isOverdrive) {
+          state.overdriveTimer = Math.max(0, state.overdriveTimer - dt);
+          state.overdriveCharge = (state.overdriveTimer / 7.0) * 100;
+        }
+        overdriveRing.visible = isOverdrive;
+        if (isOverdrive) overdriveRing.rotation.z += dt * 6;
+
+        // Dynamic speed FOV (modern runner feel!)
+        const targetFov = 56 + ((state.speed - 22) / 19) * 6 + (isOverdrive ? 4 : 0);
+        camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
+        camera.updateProjectionMatrix();
+
+        // Facility Revenue Ticker
+        const effectiveMult = state.multiplier * (isOverdrive ? 2 : 1);
+        const currentRate = fac.baseRate * effectiveMult;
+        if (currentRate > state.peakRate) state.peakRate = currentRate;
+        state.revenue += currentRate * dt;
+
+        // Recycle Pipe Racks
+        for (let i = 0; i < rackSegments.length; i++) {
+          rackSegments[i].position.z += dz;
+          if (rackSegments[i].position.z > 15) rackSegments[i].position.z -= RACK_COUNT * RACK_SPACING;
+        }
+
+        const flare = envGroup.getObjectByName('flareFlame', true);
+        if (flare) {
+          const fScale = 0.85 + Math.sin(state.elapsed * 16) * 0.18;
+          flare.scale.set(fScale, 0.9 + Math.cos(state.elapsed * 12) * 0.16, fScale);
+        }
+
+        // Technician Movement & Polish
+        const t = state.tech;
+        const targetX = LANES[t.lane];
+        t.x += (targetX - t.x) * Math.min(1, dt * 17);
+        t.stride += dt * (state.speed * 0.64);
+
+        if (t.slideTimer > 0) t.slideTimer = Math.max(0, t.slideTimer - dt);
+        if (t.pmAnimTimer > 0) t.pmAnimTimer = Math.max(0, t.pmAnimTimer - dt);
+
+        if (!t.onGround) {
+          t.vy -= 30 * dt;
+          t.y += t.vy * dt;
+          if (t.y <= 0) {
+            t.y = 0;
+            t.vy = 0;
+            t.onGround = true;
+          }
+        }
+
+        const bob = t.onGround && t.slideTimer <= 0 ? Math.abs(Math.sin(t.stride)) * 0.11 : 0;
+        techRig.position.set(t.x, t.y + bob, 0);
+        shadowDisc.position.y = -t.y - bob + 0.03;
+        const sScale = Math.max(0.42, 1 - t.y * 0.22);
+        shadowDisc.scale.set(sScale, sScale, 1);
+
+        const isSliding = t.slideTimer > 0 && t.onGround;
+        const targetScaleY = isSliding ? 0.48 : 1.0;
+        techBody.scale.y += (targetScaleY - techBody.scale.y) * Math.min(1, dt * 18);
+        techBody.rotation.z = (targetX - t.x) * -0.13;
+        techBody.rotation.x = isSliding ? -0.35 : 0.12;
+
+        const swing = t.onGround ? Math.sin(t.stride) * 0.78 : 0.5;
+        leftLeg.rotation.x = swing;
+        rightLeg.rotation.x = -swing;
+        leftArm.rotation.x = t.pmAnimTimer > 0 ? -1.35 : -swing * 0.58;
+        rightArm.rotation.x = t.pmAnimTimer > 0 ? -0.95 : -0.3 + swing * 0.25;
+        scanCone.visible = t.pmAnimTimer > 0;
+
+        // Smooth Follow Camera
+        const camX = t.x * 0.42;
+        camera.position.x += (camX - camera.position.x) * Math.min(1, dt * 7.5);
+        camera.position.y = 4.1 + t.y * 0.2;
+        camera.position.z = 6.5;
+        if (state.shakeTimer > 0) {
+          state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+          camera.position.x += (Math.random() - 0.5) * 0.3;
+          camera.position.y += (Math.random() - 0.5) * 0.25;
+        }
+        camera.lookAt(t.x * 0.2, 1.85, -14);
+
+        // Spawn Waves
+        state.nextWaveDist -= dz;
+        if (state.nextWaveDist <= 0) {
+          spawnWave();
+          state.nextWaveDist = Math.max(17, 24 - state.elapsed * 0.05) + Math.random() * 5;
+        }
+
+        // Update Limble Green Logo PM Scanner Gates
+        for (let i = state.pmZones.length - 1; i >= 0; i--) {
+          const pm = state.pmZones[i];
+          pm.z += dz;
+          pm.mesh.position.z = pm.z;
+
+          const badge = pm.mesh.getObjectByName('limbleBadge');
+          if (badge) {
+            badge.rotation.y += dt * 2.6;
+            badge.position.y = 1.55 + Math.sin(state.elapsed * 5 + i) * 0.16;
+          }
+
+          if (!pm.done && Math.abs(pm.z) < 2.2 && Math.abs(t.x - LANES[pm.lane]) < 1.1) {
+            pm.done = true;
+            state.pmCompleted += 1;
+            state.multiplier = Math.min(18, state.multiplier + 1);
+            const bonus = 2500 + state.multiplier * 400;
+            state.revenue += bonus;
+            t.pmAnimTimer = 0.36;
+            burstParticles(LANES[pm.lane], 1.5, 0, 0xbaff42, 22, 6.2);
+
+            if (!isOverdrive) {
+              state.overdriveCharge = Math.min(100, state.overdriveCharge + 25);
+              if (state.overdriveCharge >= 100) {
+                state.overdriveTimer = 7.0;
+                sfx.overdrive();
+                flashStage('#baff42');
+                showBannerToast('⚡ PROACTIVE OVERDRIVE · 2x REVENUE!');
+              } else {
+                sfx.pm(state.multiplier);
+                showBannerToast('✓ LIMBLE PM CLOSED: ' + pm.taskName);
+              }
+            } else {
+              sfx.pm(state.multiplier);
+              showBannerToast('✓ LIMBLE PM CLOSED: ' + pm.taskName);
+            }
+
+            spawnFloatPop('+' + formatMoney(bonus) + ' PM!', '#baff42', 50, 42);
+            dynamicGroup.remove(pm.mesh);
+          }
+
+          if (pm.z > 10 || pm.done) {
+            if (!pm.done) dynamicGroup.remove(pm.mesh);
+            state.pmZones.splice(i, 1);
+          }
+        }
+
+        // Update Obstacles — ONE COLLISION ENDS THE RUN!
+        for (let i = state.obstacles.length - 1; i >= 0; i--) {
+          const ob = state.obstacles[i];
+          ob.z += dz;
+          ob.mesh.position.z = ob.z;
+
+          const steam = ob.mesh.getObjectByName('steamCloud');
+          if (steam) {
+            const s = 0.82 + Math.sin(state.elapsed * 10 + i) * 0.28;
+            steam.scale.set(s, s * 1.2, s);
+          }
+
+          if (Math.abs(ob.z) < 1.0 && Math.abs(t.x - LANES[ob.lane]) < 0.88) {
+            const jumpedOver = (ob.kind === 'lowPipe' || ob.kind === 'barricade') && t.y > 1.0;
+            const slidUnder = ob.kind === 'highArch' && isSliding;
+            if (!jumpedOver && !slidUnder) {
+              state.shakeTimer = 0.35;
+              const hazardName = ob.kind === 'barricade' ? 'a safety barricade' : ob.kind === 'lowPipe' ? 'a pressurized steam pipe' : 'an overhead pipe arch';
+              triggerGameOver('Collision with ' + hazardName + ' triggered an unexpected shutdown.');
+              return;
+            }
+          }
+
+          if (ob.z > 10) {
+            dynamicGroup.remove(ob.mesh);
+            state.obstacles.splice(i, 1);
+          }
+        }
+
+        // Update Golden Hex Nuts
+        for (let i = state.boltItems.length - 1; i >= 0; i--) {
+          const b = state.boltItems[i];
+          b.z += dz;
+          b.mesh.position.z = b.z;
+          b.mesh.rotation.y += dt * 4.5;
+
+          if (!b.collected && Math.abs(b.z) < 1.25 && Math.abs(t.x - LANES[b.lane]) < 1.05 && Math.abs((t.y + 1.0) - b.y) < 1.35) {
+            b.collected = true;
+            state.bolts += 1;
+            const boltVal = 500 * state.multiplier;
+            state.revenue += boltVal;
+            if (!isOverdrive) state.overdriveCharge = Math.min(100, state.overdriveCharge + 3.5);
+            sfx.bolt();
+            burstParticles(LANES[b.lane], b.y, 0, 0xfcd34d, 8, 3.8);
+            spawnFloatPop('+' + formatMoney(boltVal), '#fde68a', 50, 50);
+            dynamicGroup.remove(b.mesh);
+          }
+
+          if (b.z > 8 || b.collected) {
+            if (!b.collected) dynamicGroup.remove(b.mesh);
+            state.boltItems.splice(i, 1);
+          }
+        }
+
+        updateHud();
+      }
+
+      function updateHud() {
+        const fac = FACILITIES[state.facilityId];
+        const isOverdrive = state.overdriveTimer > 0;
+        const mult = state.multiplier * (isOverdrive ? 2 : 1);
+        const rate = fac.baseRate * mult;
+
+        multBadge.textContent = 'x' + mult;
+        multBadge.classList.toggle('overdrive', isOverdrive);
+        revenueVal.textContent = formatMoney(state.revenue);
+        rateVal.textContent = '+' + formatMoney(rate) + '/s' + (isOverdrive ? ' · ⚡ OVERDRIVE' : '');
+        uptimeClock.textContent = formatTime(state.elapsed) + ' · ' + state.pmCompleted + ' PMs';
+        boltCount.textContent = 'x ' + state.bolts;
+        meterFill.style.width = Math.min(100, Math.max(0, state.overdriveCharge)) + '%';
+      }
+
+      // =========================================================================
+      // RAF LOOP (ANIMATES BOTH MENU PREVIEW & ACTIVE RUN)
+      // =========================================================================
+      function scheduleLoop() {
+        if (state.rafId !== null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        state.rafId = requestAnimationFrame(loop);
+      }
+
+      function loop(ts) {
+        state.rafId = null;
+        const dt = Math.min(0.05, Math.max(0.001, (ts - state.lastTs) / 1000));
+        state.lastTs = ts;
+
+        if (state.mode === 'MENU') {
+          updateMenuPreview(dt);
+          renderer.render(scene, camera);
+          scheduleLoop();
+          return;
+        }
+        if (state.mode === 'PLAYING') {
+          updateGameplay(dt);
+          updateParticles(dt);
+          renderer.render(scene, camera);
+          if (state.mode === 'PLAYING' || particles.length > 0) scheduleLoop();
+          return;
+        }
+        if (state.mode === 'GAMEOVER' && particles.length > 0) {
+          updateParticles(dt);
+          renderer.render(scene, camera);
+          scheduleLoop();
+          return;
+        }
+        renderer.render(scene, camera);
+      }
+
+      // =========================================================================
+      // INPUTS
+      // =========================================================================
+      chevLeft.addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(-1); });
+      chevRight.addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(1); });
+
+      let touchStartX = null;
+      let touchStartY = null;
+      canvas.addEventListener('touchstart', (e) => {
+        if (state.mode !== 'PLAYING') return;
+        const touch = e.changedTouches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+      }, { passive: true });
+
+      canvas.addEventListener('touchend', (e) => {
+        if (state.mode !== 'PLAYING' || touchStartX === null) return;
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - touchStartX;
+        const dy = touch.clientY - touchStartY;
+        if (Math.abs(dx) > 22 || Math.abs(dy) > 22) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            if (dx < 0) moveLane(-1);
+            else moveLane(1);
+          } else {
+            if (dy < 0) doJump();
+            else doSlide();
+          }
+        }
+        touchStartX = null;
+        touchStartY = null;
+      }, { passive: true });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        const k = e.key.toLowerCase();
+        if (k === 'p' || k === 'escape') {
+          if (state.mode === 'PLAYING') pauseGame();
+          else if (state.mode === 'PAUSED') resumeGame();
+          return;
+        }
+        if (state.mode !== 'PLAYING') {
+          if (k === 'enter' || k === ' ') {
+            e.preventDefault();
+            if (state.mode === 'MENU' || state.mode === 'GAMEOVER') startGame();
+            else if (state.mode === 'PAUSED') resumeGame();
+          }
+          return;
+        }
+        if (k === 'a' || k === 'arrowleft') { e.preventDefault(); moveLane(-1); }
+        else if (k === 'd' || k === 'arrowright') { e.preventDefault(); moveLane(1); }
+        else if (k === 'w' || k === 'arrowup' || k === ' ') { e.preventDefault(); doJump(); }
+        else if (k === 's' || k === 'arrowdown') { e.preventDefault(); doSlide(); }
+      });
+
+      pickRefinery.addEventListener('click', () => selectFacility('refinery'));
+      pickPlant.addEventListener('click', () => selectFacility('plant'));
+      startBtn.addEventListener('click', startGame);
+      resumeBtn.addEventListener('click', resumeGame);
+      pauseMenuBtn.addEventListener('click', showMenu);
+      retryBtn.addEventListener('click', startGame);
+      switchBtn.addEventListener('click', showMenu);
+      pauseBtn.addEventListener('click', () => {
+        if (state.mode === 'PLAYING') pauseGame();
+        else if (state.mode === 'PAUSED') resumeGame();
+      });
+      muteBtn.addEventListener('click', () => {
+        sfx.init();
+        muteBtn.textContent = sfx.toggleMute() ? '🔇' : '🔊';
+      });
+
+      window.addEventListener('resize', resize);
+
+      window.addEventListener('load', () => {
+        selectFacility('refinery');
+        refreshBestLabels();
+        resize();
+        state.lastTs = performance.now();
+        scheduleLoop();
+      });
+    })();
+  </script>
+</body>
+</html>
