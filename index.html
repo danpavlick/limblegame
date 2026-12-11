@@ -786,8 +786,9 @@
           this.muted = false;
           this.musicGain = null;
           this.noiseBuffer = null;
-          this.catMusicPlaying = false;
-          this.catTimer = null;
+          this.musicPlaying = false;
+          this.musicMode = 'normal';
+          this.musicTimer = null;
           this.nextStepTime = 0;
           this.stepIdx = 0;
           this.overdriveBoost = false;
@@ -817,29 +818,162 @@
           return this.muted;
         }
         setOverdrive(active) { this.overdriveBoost = !!active; }
-        startCatMusic() {
+        startMusic(mode = 'normal') {
           this.init();
-          if (!this.ctx || this.catMusicPlaying) return;
-          this.catMusicPlaying = true;
+          if (!this.ctx) return;
+          if (this.musicPlaying && this.musicMode === mode) return;
+          this.stopMusic();
+          this.musicMode = mode;
+          this.musicPlaying = true;
           this.stepIdx = 0;
           this.nextStepTime = this.ctx.currentTime + 0.05;
-          this.catTimer = setInterval(() => this._scheduleCatSteps(), 25);
+          this.musicTimer = setInterval(() => this._scheduleSteps(), 25);
         }
-        stopCatMusic() {
-          this.catMusicPlaying = false;
-          if (this.catTimer) {
-            clearInterval(this.catTimer);
-            this.catTimer = null;
+        stopMusic() {
+          this.musicPlaying = false;
+          if (this.musicTimer) {
+            clearInterval(this.musicTimer);
+            this.musicTimer = null;
           }
         }
-        _scheduleCatSteps() {
-          if (!this.catMusicPlaying || !this.ctx) return;
-          const bpm = this.overdriveBoost ? 152 : 142;
+        _scheduleSteps() {
+          if (!this.musicPlaying || !this.ctx) return;
+          const isCat = this.musicMode === 'catmode';
+          const bpm = isCat
+            ? (this.overdriveBoost ? 152 : 142)
+            : (this.overdriveBoost ? 128 : 118);
           const stepDur = 60 / bpm / 4; // 16th-note grid
           while (this.nextStepTime < this.ctx.currentTime + 0.13) {
-            if (!this.muted) this._playCatStep(this.stepIdx, this.nextStepTime, stepDur);
+            if (!this.muted) {
+              if (isCat) this._playCatStep(this.stepIdx, this.nextStepTime, stepDur);
+              else this._playNormalStep(this.stepIdx, this.nextStepTime, stepDur);
+            }
             this.nextStepTime += stepDur;
-            this.stepIdx = (this.stepIdx + 1) % 64; // 4-bar club loop
+            this.stepIdx = (this.stepIdx + 1) % 64; // 4-bar loop
+          }
+        }
+        _playNormalStep(step, t, stepDur) {
+          const ctx = this.ctx;
+          const bus = this.musicGain;
+          const s16 = step % 16;
+          const bar = Math.floor(step / 16); // 0..3 -> C, G, Am, F
+
+          // 1. Warm Upbeat Groove Kick (0, 6, 8, 14)
+          if (s16 === 0 || s16 === 6 || s16 === 8 || (bar % 2 === 1 && s16 === 14)) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(132, t);
+            osc.frequency.exponentialRampToValueAtTime(48, t + 0.06);
+            g.gain.setValueAtTime(0.72, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+            osc.connect(g);
+            g.connect(bus);
+            osc.start(t);
+            osc.stop(t + 0.18);
+          }
+
+          // 2. Tight Snare on 4 & 12
+          if (this.noiseBuffer && (s16 === 4 || s16 === 12)) {
+            const src = ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(1900, t);
+            bp.Q.setValueAtTime(1.1, t);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.28, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.10);
+            src.connect(bp);
+            bp.connect(g);
+            g.connect(bus);
+            src.start(t);
+            src.stop(t + 0.11);
+          }
+
+          // 3. Light 8th-Note Closed Hi-Hat Pulse
+          if (this.noiseBuffer && s16 % 2 === 0) {
+            const src = ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.setValueAtTime(8600, t);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(s16 % 4 === 2 ? 0.13 : 0.075, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+            src.connect(hp);
+            hp.connect(g);
+            g.connect(bus);
+            src.start(t);
+            src.stop(t + 0.04);
+          }
+
+          // 4. Warm Melodic Groove Bass (C2, G1, A1, F1)
+          const bassRoots = [65.41, 49.00, 55.00, 43.65];
+          const bassPat = [1, 0, 1, 0, 0, 1, 1.5, 0, 1, 0, 2, 0, 1.5, 0, 1, 0];
+          const mult = bassPat[s16];
+          if (mult > 0) {
+            const osc = ctx.createOscillator();
+            const flt = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(bassRoots[bar] * mult, t);
+            flt.type = 'lowpass';
+            flt.frequency.setValueAtTime(this.overdriveBoost ? 780 : 520, t);
+            g.gain.setValueAtTime(0.42, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.4);
+            osc.connect(flt);
+            flt.connect(g);
+            g.connect(bus);
+            osc.start(t);
+            osc.stop(t + stepDur * 1.5);
+          }
+
+          // 5. Buoyant Warm Synth Chord Stabs (C, G, Am, F) on steps 0, 6, 12
+          const chords = [
+            [261.63, 329.63, 392.00], // C
+            [196.00, 246.94, 293.66], // G
+            [220.00, 261.63, 329.63], // Am
+            [174.61, 220.00, 261.63]  // F
+          ];
+          if (s16 === 0 || s16 === 6 || s16 === 12) {
+            chords[bar].forEach((cf) => {
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(cf, t);
+              g.gain.setValueAtTime(0.075, t);
+              g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 2.2);
+              osc.connect(g);
+              g.connect(bus);
+              osc.start(t);
+              osc.stop(t + stepDur * 2.3);
+            });
+          }
+
+          // 6. Catchy Uplifting Arcade Runner Melody
+          const melodies = [
+            [523.25, 0, 587.33, 0, 659.25, 0, 783.99, 0, 659.25, 0, 587.33, 523.25, 0, 659.25, 0, 0],
+            [587.33, 0, 659.25, 0, 783.99, 0, 880.00, 0, 783.99, 0, 659.25, 587.33, 0, 493.88, 0, 0],
+            [523.25, 0, 659.25, 0, 783.99, 0, 659.25, 0, 587.33, 0, 523.25, 440.00, 0, 523.25, 0, 0],
+            [523.25, 0, 587.33, 0, 659.25, 0, 587.33, 0, 523.25, 0, 440.00, 523.25, 0, 587.33, 0, 0]
+          ];
+          const note = melodies[bar][s16];
+          if (note > 0) {
+            const osc = ctx.createOscillator();
+            const flt = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(note * (this.overdriveBoost ? 1 : 1), t);
+            flt.type = 'lowpass';
+            flt.frequency.setValueAtTime(this.overdriveBoost ? 3400 : 2200, t);
+            g.gain.setValueAtTime(0.16, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.6);
+            osc.connect(flt);
+            flt.connect(g);
+            g.connect(bus);
+            osc.start(t);
+            osc.stop(t + stepDur * 1.7);
           }
         }
         _playCatStep(step, t, stepDur) {
@@ -3930,7 +4064,7 @@
         pickCat.classList.toggle('selected', id === 'catmode');
         buildEnvironment(id);
         refreshBestLabels();
-        if (id !== 'catmode') sfx.stopCatMusic();
+        if (sfx.ctx) sfx.startMusic(id === 'catmode' ? 'catmode' : 'normal');
       }
 
       function resetRun() {
@@ -3979,8 +4113,7 @@
 
       function startGame() {
         sfx.init();
-        if (state.facilityId === 'catmode') sfx.startCatMusic();
-        else sfx.stopCatMusic();
+        sfx.startMusic(state.facilityId === 'catmode' ? 'catmode' : 'normal');
         buildEnvironment(state.facilityId);
         resetRun();
         state.mode = 'PLAYING';
@@ -3996,14 +4129,14 @@
       function pauseGame() {
         if (state.mode !== 'PLAYING') return;
         state.mode = 'PAUSED';
-        sfx.stopCatMusic();
+        sfx.stopMusic();
         pauseOverlay.classList.remove('hidden');
       }
 
       function resumeGame() {
         if (state.mode !== 'PAUSED') return;
         sfx.init();
-        if (state.facilityId === 'catmode') sfx.startCatMusic();
+        sfx.startMusic(state.facilityId === 'catmode' ? 'catmode' : 'normal');
         state.mode = 'PLAYING';
         pauseOverlay.classList.add('hidden');
         state.lastTs = performance.now();
@@ -4012,7 +4145,7 @@
 
       function showMenu() {
         state.mode = 'MENU';
-        if (state.facilityId !== 'catmode') sfx.stopCatMusic();
+        sfx.stopMusic();
         pauseOverlay.classList.add('hidden');
         gameOverOverlay.classList.add('hidden');
         startOverlay.classList.remove('hidden');
@@ -4025,7 +4158,7 @@
 
       function triggerGameOver(reason) {
         state.mode = 'GAMEOVER';
-        sfx.stopCatMusic();
+        sfx.stopMusic();
         sfx.crash();
         flashStage('#ef4444');
         burstParticles(state.tech.x, state.tech.y + 1.2, 0, 0xef4444, 24, 7.5);
@@ -4698,9 +4831,9 @@
         else if (k === 's' || k === 'arrowdown') { e.preventDefault(); doSlide(); }
       });
 
-      pickRefinery.addEventListener('click', () => selectFacility('refinery'));
-      pickPlant.addEventListener('click', () => selectFacility('plant'));
-      pickCat.addEventListener('click', () => { selectFacility('catmode'); sfx.startCatMusic(); });
+      pickRefinery.addEventListener('click', () => { sfx.init(); selectFacility('refinery'); sfx.startMusic('normal'); });
+      pickPlant.addEventListener('click', () => { sfx.init(); selectFacility('plant'); sfx.startMusic('normal'); });
+      pickCat.addEventListener('click', () => { sfx.init(); selectFacility('catmode'); sfx.startMusic('catmode'); });
       startBtn.addEventListener('click', startGame);
       resumeBtn.addEventListener('click', resumeGame);
       pauseMenuBtn.addEventListener('click', showMenu);
