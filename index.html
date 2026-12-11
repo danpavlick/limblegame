@@ -388,23 +388,23 @@
     .facility-toggle {
       width: 100%;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
       padding: 5px;
       border-radius: 14px;
-      background: rgba(4, 7, 35, 0.82);
+      background: rgba(4, 7, 35, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.14);
       backdrop-filter: blur(10px);
     }
 
     .fac-pill {
-      padding: 10px 8px;
+      padding: 9px 5px;
       border-radius: 10px;
       border: 1.5px solid transparent;
       background: transparent;
       color: var(--muted);
       font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 12.5px;
+      font-size: 11.5px;
       font-weight: 800;
       cursor: pointer;
       display: flex;
@@ -419,6 +419,13 @@
       border-color: var(--limble-green);
       color: #ffffff;
       box-shadow: 0 0 16px rgba(186, 255, 66, 0.18);
+    }
+
+    .fac-pill.cat-pill.selected {
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.32), rgba(56, 189, 248, 0.28), rgba(186, 255, 66, 0.24));
+      border-color: #f472b6;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(236, 72, 153, 0.42);
     }
 
     .fac-best {
@@ -648,6 +655,10 @@
             <span>🏭 Manufacturing</span>
             <span id="bestPlant" class="fac-best">Best: $0</span>
           </button>
+          <button id="pickCat" class="fac-pill cat-pill" type="button">
+            <span>🐱 Cat Mode</span>
+            <span id="bestCat" class="fac-best">Best: $0</span>
+          </button>
         </div>
 
         <button id="startBtn" class="play-cta" type="button">TAP TO RUN</button>
@@ -744,6 +755,23 @@
             'Air Receiver AC-07',
             'Assembly Sensor AS-44'
           ]
+        },
+        catmode: {
+          id: 'catmode',
+          name: 'CAT MODE // NEON CLUB',
+          baseRate: 999,
+          fogColor: 0x16072b,
+          sunColor: 0xff77e9,
+          hemiSky: 0x7dd3fc,
+          hemiGround: 0x4c1d95,
+          pmNames: [
+            'Laser Pointer Calibration',
+            'Disco Ball Motor Lube',
+            'Subwoofer Belt Tension',
+            'Catnip Valve Pressure',
+            'Neon Strobe Alignment',
+            'Scratching Post Torque'
+          ]
         }
       };
 
@@ -753,15 +781,176 @@
       // WEB AUDIO ENGINE
       // =========================================================================
       class SoundEngine {
-        constructor() { this.ctx = null; this.muted = false; }
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.musicGain = null;
+          this.noiseBuffer = null;
+          this.catMusicPlaying = false;
+          this.catTimer = null;
+          this.nextStepTime = 0;
+          this.stepIdx = 0;
+          this.overdriveBoost = false;
+        }
         init() {
           if (!this.ctx) {
             const AC = window.AudioContext || window.webkitAudioContext;
-            if (AC) this.ctx = new AC();
+            if (AC) {
+              this.ctx = new AC();
+              this.musicGain = this.ctx.createGain();
+              this.musicGain.gain.value = this.muted ? 0 : 0.24;
+              this.musicGain.connect(this.ctx.destination);
+              // Pre-generate crisp white noise buffer for hi-hats & club claps
+              const len = Math.floor(this.ctx.sampleRate * 0.4);
+              this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+              const data = this.noiseBuffer.getChannelData(0);
+              for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+            }
           }
           if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
         }
-        toggleMute() { this.muted = !this.muted; return this.muted; }
+        toggleMute() {
+          this.muted = !this.muted;
+          if (this.musicGain && this.ctx) {
+            this.musicGain.gain.setTargetAtTime(this.muted ? 0 : 0.24, this.ctx.currentTime, 0.02);
+          }
+          return this.muted;
+        }
+        setOverdrive(active) { this.overdriveBoost = !!active; }
+        startCatMusic() {
+          this.init();
+          if (!this.ctx || this.catMusicPlaying) return;
+          this.catMusicPlaying = true;
+          this.stepIdx = 0;
+          this.nextStepTime = this.ctx.currentTime + 0.05;
+          this.catTimer = setInterval(() => this._scheduleCatSteps(), 25);
+        }
+        stopCatMusic() {
+          this.catMusicPlaying = false;
+          if (this.catTimer) {
+            clearInterval(this.catTimer);
+            this.catTimer = null;
+          }
+        }
+        _scheduleCatSteps() {
+          if (!this.catMusicPlaying || !this.ctx) return;
+          const bpm = this.overdriveBoost ? 152 : 142;
+          const stepDur = 60 / bpm / 4; // 16th-note grid
+          while (this.nextStepTime < this.ctx.currentTime + 0.13) {
+            if (!this.muted) this._playCatStep(this.stepIdx, this.nextStepTime, stepDur);
+            this.nextStepTime += stepDur;
+            this.stepIdx = (this.stepIdx + 1) % 64; // 4-bar club loop
+          }
+        }
+        _playCatStep(step, t, stepDur) {
+          const ctx = this.ctx;
+          const bus = this.musicGain;
+          const s16 = step % 16;
+          const bar = Math.floor(step / 16); // 0..3 -> F#m, D, A, E
+
+          // 1. Four-on-the-floor 909 Punchy Club Kick (steps 0, 4, 8, 12)
+          if (s16 % 4 === 0) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(165, t);
+            osc.frequency.exponentialRampToValueAtTime(44, t + 0.065);
+            g.gain.setValueAtTime(0.95, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.21);
+            osc.connect(g);
+            g.connect(bus);
+            osc.start(t);
+            osc.stop(t + 0.22);
+          }
+
+          // 2. Crisp Offbeat Hi-Hats (open hat on 2,6,10,14; tight closed hat on odd 16ths)
+          if (this.noiseBuffer && (s16 % 2 === 1 || s16 % 4 === 2)) {
+            const isOpen = (s16 % 4 === 2);
+            const src = ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.setValueAtTime(isOpen ? 7200 : 9200, t);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(isOpen ? 0.28 : 0.12, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + (isOpen ? 0.11 : 0.038));
+            src.connect(hp);
+            hp.connect(g);
+            g.connect(bus);
+            src.start(t);
+            src.stop(t + (isOpen ? 0.12 : 0.045));
+          }
+
+          // 3. Snappy Electronic Club Clap on 4 & 12
+          if (this.noiseBuffer && (s16 === 4 || s16 === 12)) {
+            const src = ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(1550, t);
+            bp.Q.setValueAtTime(1.4, t);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.42, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+            src.connect(bp);
+            bp.connect(g);
+            g.connect(bus);
+            src.start(t);
+            src.stop(t + 0.14);
+          }
+
+          // 4. Rolling Acid/Sawtooth Techno Bassline (F#1, D1, A1, E1 with octave bounce)
+          const bassRoots = [46.25, 36.71, 55.0, 41.20];
+          const bassPattern = [0, 1, 1, 0, 0, 1, 2, 1, 0, 1, 1, 0, 0, 2, 1, 2];
+          const bpStep = bassPattern[s16];
+          if (bpStep > 0) {
+            const freq = bassRoots[bar] * (bpStep === 2 ? 2 : 1);
+            const osc = ctx.createOscillator();
+            const flt = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, t);
+            flt.type = 'lowpass';
+            flt.Q.setValueAtTime(6.5, t);
+            flt.frequency.setValueAtTime(this.overdriveBoost ? 1600 : 1050, t);
+            flt.frequency.exponentialRampToValueAtTime(160, t + stepDur * 0.9);
+            g.gain.setValueAtTime(0.42, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 0.95);
+            osc.connect(flt);
+            flt.connect(g);
+            g.connect(bus);
+            osc.start(t);
+            osc.stop(t + stepDur);
+          }
+
+          // 5. Fast-Paced Euphoric Rave Synth Arpeggio Lead
+          const chords = [
+            [369.99, 440.00, 554.37, 739.99], // F#m
+            [293.66, 369.99, 440.00, 587.33], // D
+            [329.63, 440.00, 554.37, 659.25], // A
+            [329.63, 415.30, 493.88, 659.25]  // E
+          ];
+          const arpOrder = [0, 1, 2, 3, 2, 1, 3, 2, 0, 2, 3, 1, 2, 3, 2, 1];
+          const arpGate = [1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1];
+          if (arpGate[s16]) {
+            const leadFreq = chords[bar][arpOrder[s16]] * (this.overdriveBoost && s16 % 4 === 0 ? 2 : 1);
+            const osc = ctx.createOscillator();
+            const flt = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            osc.type = (s16 % 3 === 0) ? 'square' : 'sawtooth';
+            osc.frequency.setValueAtTime(leadFreq, t);
+            flt.type = 'lowpass';
+            flt.frequency.setValueAtTime(this.overdriveBoost ? 4600 : 2800, t);
+            flt.frequency.exponentialRampToValueAtTime(620, t + stepDur * 1.1);
+            g.gain.setValueAtTime(0.18, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.15);
+            osc.connect(flt);
+            flt.connect(g);
+            g.connect(bus);
+            osc.start(t);
+            osc.stop(t + stepDur * 1.2);
+          }
+        }
         tone(f1, f2, dur, type = 'sine', gainVal = 0.12, delay = 0) {
           if (this.muted || !this.ctx) return;
           const now = this.ctx.currentTime + delay;
@@ -1172,8 +1361,10 @@
 
       const pickRefinery = document.getElementById('pickRefinery');
       const pickPlant = document.getElementById('pickPlant');
+      const pickCat = document.getElementById('pickCat');
       const bestRefinery = document.getElementById('bestRefinery');
       const bestPlant = document.getElementById('bestPlant');
+      const bestCat = document.getElementById('bestCat');
       const startBtn = document.getElementById('startBtn');
       const resumeBtn = document.getElementById('resumeBtn');
       const pauseMenuBtn = document.getElementById('pauseMenuBtn');
@@ -1198,10 +1389,10 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
             const p = JSON.parse(raw);
-            return { refinery: Number(p.refinery) || 0, plant: Number(p.plant) || 0 };
+            return { refinery: Number(p.refinery) || 0, plant: Number(p.plant) || 0, catmode: Number(p.catmode) || 0 };
           }
         } catch (e) {}
-        return { refinery: 0, plant: 0 };
+        return { refinery: 0, plant: 0, catmode: 0 };
       }
       function saveBest(id, val) {
         const b = loadBests();
@@ -1221,6 +1412,7 @@
         const b = loadBests();
         bestRefinery.textContent = 'Best: ' + formatMoney(b.refinery);
         bestPlant.textContent = 'Best: ' + formatMoney(b.plant);
+        bestCat.textContent = 'Best: ' + formatMoney(b.catmode);
         highScoreTag.textContent = 'HIGH SCORE: ' + formatMoney(b[state.facilityId] || 0);
       }
 
@@ -1290,6 +1482,144 @@
       const factoryWallTex = makeFactoryWallTexture();
       const limblePhoneTex = makeLimbleCogPhoneTexture();
 
+      function makeCatClubPanoramaTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const g = c.getContext('2d');
+
+        // Deep psychedelic nightclub gradient sky
+        const sky = g.createLinearGradient(0, 0, 0, 512);
+        sky.addColorStop(0, '#09021a');
+        sky.addColorStop(0.32, '#1e0642');
+        sky.addColorStop(0.62, '#4a044e');
+        sky.addColorStop(0.84, '#0f172a');
+        sky.addColorStop(1, '#040723');
+        g.fillStyle = sky;
+        g.fillRect(0, 0, 1024, 512);
+
+        // Glowing rainbow aurora ribbons undulating across the 360 dome
+        const rainbow = ['#ff2a85', '#ff7b00', '#ffe600', '#baff42', '#00f5d4', '#38bdf8', '#a855f7'];
+        rainbow.forEach((col, ri) => {
+          g.strokeStyle = col;
+          g.lineWidth = 10;
+          g.globalAlpha = 0.42;
+          g.beginPath();
+          for (let x = 0; x <= 1024; x += 16) {
+            const y = 145 + ri * 15 + Math.sin((x / 1024) * Math.PI * 4 + ri * 0.55) * 34;
+            if (x === 0) g.moveTo(x, y);
+            else g.lineTo(x, y);
+          }
+          g.stroke();
+        });
+        g.globalAlpha = 1;
+
+        // Sweeping club laser beams painted into distant backdrop
+        for (let i = 0; i < 18; i++) {
+          const bx = (i / 18) * 1024;
+          const col = rainbow[i % rainbow.length];
+          const lg = g.createLinearGradient(bx, 380, bx + (i % 2 === 0 ? 110 : -110), 40);
+          lg.addColorStop(0, col);
+          lg.addColorStop(1, 'rgba(0,0,0,0)');
+          g.strokeStyle = lg;
+          g.lineWidth = 5;
+          g.globalAlpha = 0.35;
+          g.beginPath();
+          g.moveTo(bx, 380);
+          g.lineTo(bx + (i % 2 === 0 ? 130 : -130), 20);
+          g.stroke();
+        }
+        g.globalAlpha = 1;
+
+        // Distant neon equalizer skyline along horizon
+        for (let x = 0; x < 1024; x += 18) {
+          const h = 38 + Math.abs(Math.sin(x * 0.045) * 92) + Math.abs(Math.cos(x * 0.11) * 44);
+          const col = rainbow[Math.floor(x / 36) % rainbow.length];
+          g.fillStyle = 'rgba(15, 6, 36, 0.85)';
+          g.fillRect(x, 388 - h, 14, h + 124);
+          g.fillStyle = col;
+          g.globalAlpha = 0.72;
+          for (let by = 380; by > 388 - h; by -= 12) {
+            g.fillRect(x + 2, by, 10, 7);
+          }
+          g.globalAlpha = 1;
+        }
+
+        // Disco sparkle stars
+        for (let i = 0; i < 140; i++) {
+          const sx = (i * 97) % 1024;
+          const sy = 15 + ((i * 53) % 240);
+          g.fillStyle = i % 3 === 0 ? '#baff42' : (i % 3 === 1 ? '#f472b6' : '#38bdf8');
+          g.globalAlpha = 0.75;
+          g.beginPath();
+          g.arc(sx, sy, (i % 3) + 1.2, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.globalAlpha = 1;
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        return tex;
+      }
+
+      function makeCatDancefloorTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#0c0622';
+        g.fillRect(0, 0, 512, 512);
+
+        // Glowing neon club floor tiles
+        const cols = ['#ff2a85', '#38bdf8', '#baff42', '#a855f7'];
+        for (let y = 0; y < 512; y += 64) {
+          for (let x = 0; x < 512; x += 64) {
+            const ci = ((x / 64) + (y / 64)) % cols.length;
+            g.fillStyle = cols[ci];
+            g.globalAlpha = 0.14;
+            g.fillRect(x + 4, y + 4, 56, 56);
+            g.strokeStyle = cols[ci];
+            g.globalAlpha = 0.45;
+            g.lineWidth = 2;
+            g.strokeRect(x + 3, y + 3, 58, 58);
+          }
+        }
+        g.globalAlpha = 1;
+
+        // Crisp neon rainbow outer runway borders
+        const edgeGrad = g.createLinearGradient(0, 0, 0, 512);
+        edgeGrad.addColorStop(0, '#ff2a85');
+        edgeGrad.addColorStop(0.33, '#ffe600');
+        edgeGrad.addColorStop(0.66, '#00f5d4');
+        edgeGrad.addColorStop(1, '#ff2a85');
+        g.fillStyle = edgeGrad;
+        g.fillRect(0, 0, 26, 512);
+        g.fillRect(486, 0, 26, 512);
+
+        // Crisp glowing lane dividers for crystal-clear gameplay readability
+        g.fillStyle = '#00f5d4';
+        g.fillRect(168, 0, 6, 512);
+        g.fillStyle = '#ff2a85';
+        g.fillRect(338, 0, 6, 512);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 24);
+        return tex;
+      }
+
+      const catClubPanoTex = makeCatClubPanoramaTexture();
+      const catwalkNeonTex = makeCatDancefloorTexture();
+      const matCatwalkNeon = new THREE.MeshStandardMaterial({
+        map: catwalkNeonTex,
+        emissiveMap: catwalkNeonTex,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.42,
+        roughness: 0.22,
+        metalness: 0.65
+      });
       const matCatwalk = new THREE.MeshStandardMaterial({ map: catwalkTex, roughness: 0.5, metalness: 0.54 });
       const matHazard = new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.4, metalness: 0.22 });
       const matPipe = new THREE.MeshStandardMaterial({ map: steelTex, roughness: 0.28, metalness: 0.78 });
@@ -1382,16 +1712,16 @@
       }
 
       // =========================================================================
-      // HIGH-DEFINITION SCULPTED & ARTICULATED 3D TECHNICIAN CHARACTER
-      // (LAYERED ANSI SAFETY VEST, RADIO/TOOL BELT, KNEE PADS, ARTICULATED ANKLES)
+      // HIGH-GRANULARITY SCULPTED ORGANIC 3D TECHNICIAN CHARACTER
+      // (PARAMETRIC LOFTED ANATOMY, WOVEN PBR FABRIC MAPS, BEVELED GEAR & BOOTS)
       // =========================================================================
       const techRig = new THREE.Group();
       scene.add(techRig);
 
       // Ground contact shadow
       const shadowDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(0.76, 24),
-        new THREE.MeshBasicMaterial({ color: 0x040723, transparent: true, opacity: 0.54 })
+        new THREE.CircleGeometry(0.78, 28),
+        new THREE.MeshBasicMaterial({ color: 0x040723, transparent: true, opacity: 0.56 })
       );
       shadowDisc.rotation.x = -Math.PI / 2;
       shadowDisc.position.y = 0.03;
@@ -1400,165 +1730,609 @@
       const techBody = new THREE.Group();
       techRig.add(techBody);
 
-      // High-Definition Character Materials
-      const matVest = new THREE.MeshStandardMaterial({ color: 0xd9f93d, roughness: 0.34, metalness: 0.06 });
-      const matVestTrim = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
-      const matJacketOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.38 });
-      const matShirtNavy = new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.55 });
-      const matReflective = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x94a3b8, emissiveIntensity: 0.55, roughness: 0.18, metalness: 0.35 });
-      const matPants = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.58 });
-      const matPantsDark = new THREE.MeshStandardMaterial({ color: 0x111c33, roughness: 0.65 });
-      const matBoot = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.52 });
-      const matBootSole = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.85 });
-      const matGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.58 });
-      const matSkin = new THREE.MeshStandardMaterial({ color: 0xebb78d, roughness: 0.48 });
-      const matBelt = new THREE.MeshStandardMaterial({ color: 0x26211e, roughness: 0.52 });
-      const matHardHat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.16, metalness: 0.16 });
-      const matKneePad = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42, metalness: 0.2 });
+      // Parametric Sculpted Loft Builder (smooth organic meshes with outward normals & clean UVs)
+      function createSculptedLoft(rings, radialSegs = 28, closedTop = true, closedBottom = true) {
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+        const stride = radialSegs + 1;
 
-      // Pelvis / Hips Group
+        for (let r = 0; r < rings.length; r++) {
+          const ring = rings[r];
+          const v = r / Math.max(1, rings.length - 1);
+          const cx = ring.cx || 0;
+          const cz = ring.cz || 0;
+          for (let s = 0; s <= radialSegs; s++) {
+            const u = s / radialSegs;
+            const ang = u * Math.PI * 2;
+            const mult = ring.shape ? ring.shape(ang) : 1.0;
+            const x = cx + Math.cos(ang) * ring.rx * mult;
+            const z = cz + Math.sin(ang) * ring.rz * mult;
+            positions.push(x, ring.y, z);
+            uvs.push(u, v);
+          }
+        }
+
+        for (let r = 0; r < rings.length - 1; r++) {
+          for (let s = 0; s < radialSegs; s++) {
+            const a = r * stride + s;
+            const b = a + 1;
+            const c = (r + 1) * stride + s;
+            const d = c + 1;
+            indices.push(a, c, b);
+            indices.push(b, c, d);
+          }
+        }
+
+        if (closedBottom) {
+          const botRing = rings[0];
+          const botIdx = positions.length / 3;
+          positions.push(botRing.cx || 0, botRing.y, botRing.cz || 0);
+          uvs.push(0.5, 0);
+          for (let s = 0; s < radialSegs; s++) {
+            indices.push(botIdx, s, s + 1);
+          }
+        }
+
+        if (closedTop) {
+          const topRing = rings[rings.length - 1];
+          const topIdx = positions.length / 3;
+          const topBase = (rings.length - 1) * stride;
+          positions.push(topRing.cx || 0, topRing.y, topRing.cz || 0);
+          uvs.push(0.5, 1);
+          for (let s = 0; s < radialSegs; s++) {
+            indices.push(topIdx, topBase + s + 1, topBase + s);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Procedural High-Granularity Character Fabric Textures
+      function createVestFabricTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#d4f632';
+        g.fillRect(0, 0, 512, 512);
+
+        // Woven breathable safety-mesh micro pattern
+        g.fillStyle = 'rgba(20, 42, 12, 0.08)';
+        for (let y = 0; y < 512; y += 6) {
+          for (let x = (y % 12 === 0 ? 0 : 3); x < 512; x += 6) {
+            g.fillRect(x, y, 2, 2);
+          }
+        }
+
+        // Subtle torso contour shading & fabric creases
+        const grad = g.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0, 'rgba(10,20,10,0.18)');
+        grad.addColorStop(0.25, 'rgba(255,255,255,0.06)');
+        grad.addColorStop(0.85, 'rgba(0,0,0,0.08)');
+        grad.addColorStop(1, 'rgba(15,23,42,0.28)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 512, 512);
+
+        // Dark navy hem trim & stitched seam lines
+        g.fillStyle = '#0f172a';
+        g.fillRect(0, 0, 512, 34);
+        g.fillRect(0, 476, 512, 36);
+
+        // Dual ANSI horizontal reflective silver bands with dark contrast edging
+        const bands = [125, 295];
+        for (const by of bands) {
+          g.fillStyle = '#1e293b';
+          g.fillRect(0, by - 5, 512, 54);
+          const rg = g.createLinearGradient(0, by, 0, by + 44);
+          rg.addColorStop(0, '#cbd5e1');
+          rg.addColorStop(0.5, '#f8fafc');
+          rg.addColorStop(1, '#94a3b8');
+          g.fillStyle = rg;
+          g.fillRect(0, by, 512, 44);
+        }
+
+        // Crisp vertical double stitching along side seams (u=0, 0.5) & center spine (u=0.25)
+        g.strokeStyle = 'rgba(15, 23, 42, 0.42)';
+        g.lineWidth = 2;
+        g.setLineDash([6, 4]);
+        for (const sx of [4, 128, 256, 384, 508]) {
+          g.beginPath();
+          g.moveTo(sx, 36);
+          g.lineTo(sx, 474);
+          g.stroke();
+        }
+        g.setLineDash([]);
+
+        // X-back reflective harness baked seamlessly onto back panel (u = 0.25 -> x = 128)
+        g.save();
+        g.translate(128, 278);
+        for (const angle of [0.56, -0.56]) {
+          g.save();
+          g.rotate(angle);
+          g.fillStyle = '#1e293b';
+          g.fillRect(-16, -155, 32, 310);
+          g.fillStyle = '#f1f5f9';
+          g.fillRect(-12, -152, 24, 304);
+          g.restore();
+        }
+        // Subtle Limble Green mini cog badge centered at upper back yoke (canvas top = v=1)
+        g.fillStyle = '#040723';
+        g.beginPath();
+        g.arc(0, -172, 22, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#BAFF42';
+        g.beginPath();
+        g.arc(0, -172, 14, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#040723';
+        g.beginPath();
+        g.arc(0, -172, 6, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        return tex;
+      }
+
+      function createWorkTwillTexture(baseHex, accentHex, hasCuffStripe) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = baseHex;
+        g.fillRect(0, 0, 256, 256);
+
+        // Diagonal canvas twill weave
+        g.strokeStyle = 'rgba(255,255,255,0.045)';
+        g.lineWidth = 1;
+        for (let i = -256; i < 512; i += 5) {
+          g.beginPath();
+          g.moveTo(i, 0);
+          g.lineTo(i + 256, 256);
+          g.stroke();
+        }
+
+        // Reinforced double-stitch vertical outseam/inseam
+        g.strokeStyle = accentHex;
+        g.lineWidth = 2;
+        g.setLineDash([5, 4]);
+        for (const sx of [6, 128, 250]) {
+          g.beginPath();
+          g.moveTo(sx, 0);
+          g.lineTo(sx, 256);
+          g.stroke();
+        }
+        g.setLineDash([]);
+
+        if (hasCuffStripe) {
+          g.fillStyle = '#1e293b';
+          g.fillRect(0, 108, 256, 46);
+          g.fillStyle = '#f1f5f9';
+          g.fillRect(0, 113, 256, 36);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        return tex;
+      }
+
+      function createWeaveBumpTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const g = c.getContext('2d');
+        g.fillStyle = '#808080';
+        g.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 4) {
+          for (let x = 0; x < 128; x += 4) {
+            g.fillStyle = ((x + y) % 8 === 0) ? '#9e9e9e' : '#646464';
+            g.fillRect(x, y, 2, 2);
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 4);
+        return tex;
+      }
+
+      const weaveBump = createWeaveBumpTexture();
+      const vestTex = createVestFabricTexture();
+      const pantsTex = createWorkTwillTexture('#1d3557', 'rgba(148,163,184,0.3)', false);
+      const sleeveTex = createWorkTwillTexture('#f97316', 'rgba(124,45,18,0.45)', false);
+      const shinTex = createWorkTwillTexture('#f97316', 'rgba(124,45,18,0.45)', true);
+
+      // High-Granularity Character PBR Materials
+      const matVest = new THREE.MeshStandardMaterial({
+        map: vestTex,
+        bumpMap: weaveBump,
+        bumpScale: 0.015,
+        roughness: 0.42,
+        metalness: 0.05
+      });
+      const matVestTrim = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.58 });
+      const matJacketOrange = new THREE.MeshStandardMaterial({
+        map: sleeveTex,
+        bumpMap: weaveBump,
+        bumpScale: 0.012,
+        roughness: 0.44,
+        metalness: 0.04
+      });
+      const matShinOrange = new THREE.MeshStandardMaterial({
+        map: shinTex,
+        bumpMap: weaveBump,
+        bumpScale: 0.012,
+        roughness: 0.42,
+        metalness: 0.05
+      });
+      const matShirtNavy = new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.58 });
+      const matReflective = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        emissive: 0x94a3b8,
+        emissiveIntensity: 0.48,
+        roughness: 0.16,
+        metalness: 0.4
+      });
+      const matPants = new THREE.MeshStandardMaterial({
+        map: pantsTex,
+        bumpMap: weaveBump,
+        bumpScale: 0.016,
+        roughness: 0.62,
+        metalness: 0.02
+      });
+      const matPantsDark = new THREE.MeshStandardMaterial({ color: 0x13223b, roughness: 0.66 });
+      const matBoot = new THREE.MeshStandardMaterial({ color: 0x1f1b18, roughness: 0.46, metalness: 0.08 });
+      const matBootSole = new THREE.MeshStandardMaterial({ color: 0x2d2d34, roughness: 0.88 });
+      const matGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.06 });
+      const matSkin = new THREE.MeshStandardMaterial({ color: 0xe8b187, roughness: 0.46 });
+      const matHair = new THREE.MeshStandardMaterial({ color: 0x35251a, roughness: 0.85 });
+      const matBelt = new THREE.MeshStandardMaterial({ color: 0x2a211b, roughness: 0.48 });
+      const matHardHat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.14, metalness: 0.18 });
+      const matKneePad = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.38, metalness: 0.22 });
+      const matChrome = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.2, metalness: 0.88 });
+
+      // Helper for beveled rounded utility gear shapes (zero boxy corners)
+      function createRoundedGearGeo(w, h, d, r = 0.03) {
+        const s = new THREE.Shape();
+        const hw = w / 2, hh = h / 2;
+        s.moveTo(-hw + r, -hh);
+        s.lineTo(hw - r, -hh);
+        s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+        s.lineTo(hw, hh - r);
+        s.quadraticCurveTo(hw, hh, hw - r, hh);
+        s.lineTo(-hw + r, hh);
+        s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+        s.lineTo(-hw, -hh + r);
+        s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+        const geo = new THREE.ExtrudeGeometry(s, {
+          depth: Math.max(0.01, d - 0.02),
+          bevelEnabled: true,
+          bevelThickness: 0.016,
+          bevelSize: 0.014,
+          bevelSegments: 3
+        });
+        geo.center();
+        return geo;
+      }
+
+      // Pelvis / Hips Group (sculpted glutes & natural athletic trouser silhouette)
       const pelvis = new THREE.Group();
       pelvis.position.y = 1.04;
       techBody.add(pelvis);
 
-      const hipMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.255, 0.25, 20), matPants);
-      hipMesh.scale.set(1.06, 1, 0.78);
-      const beltMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.295, 0.295, 0.105, 20), matBelt);
-      beltMesh.position.y = 0.09;
-      beltMesh.scale.set(1.07, 1, 0.82);
+      const gluteShape = (a) => {
+        const back = Math.max(0, Math.sin(a)); // +Z is back
+        const centerGroove = Math.exp(-Math.pow(Math.cos(a) * 4.5, 2));
+        return 1.0 + back * 0.11 - back * centerGroove * 0.085;
+      };
+      const hipGeo = createSculptedLoft([
+        { y: -0.16, rx: 0.255, rz: 0.185, cz: 0.015, shape: gluteShape },
+        { y: -0.10, rx: 0.285, rz: 0.215, cz: 0.025, shape: gluteShape },
+        { y: -0.02, rx: 0.300, rz: 0.225, cz: 0.020, shape: gluteShape },
+        { y:  0.06, rx: 0.292, rz: 0.215, cz: 0.008 },
+        { y:  0.14, rx: 0.282, rz: 0.208, cz: 0.000 }
+      ], 28, true, true);
+      const hipMesh = new THREE.Mesh(hipGeo, matPants);
+      hipMesh.castShadow = true;
 
-      // Detailed Utility Tool Belt Gear (Side Pouches + Industrial Radio + Whip Antenna + Carabiner)
-      const pouchL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.21, 0.19), matBelt);
-      pouchL.position.set(-0.31, 0.04, 0.02);
-      const pouchR = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.19, 0.17), matBelt);
-      pouchR.position.set(0.31, 0.05, 0.03);
+      // Sculpted Leather Utility Belt + Metallic Buckle
+      const beltGeo = createSculptedLoft([
+        { y: 0.055, rx: 0.302, rz: 0.226, cz: 0.004 },
+        { y: 0.080, rx: 0.312, rz: 0.234, cz: 0.003 },
+        { y: 0.125, rx: 0.312, rz: 0.234, cz: 0.002 },
+        { y: 0.145, rx: 0.300, rz: 0.224, cz: 0.002 }
+      ], 28, true, true);
+      const beltMesh = new THREE.Mesh(beltGeo, matBelt);
+
+      const beltBuckle = new THREE.Mesh(createRoundedGearGeo(0.11, 0.085, 0.035, 0.015), matChrome);
+      beltBuckle.position.set(0, 0.10, -0.235);
+
+      // Beveled Rounded Tool Pouches + Walkie-Talkie Radio + Carabiner
+      const pouchL = new THREE.Mesh(createRoundedGearGeo(0.12, 0.20, 0.16, 0.03), matBelt);
+      pouchL.position.set(-0.315, 0.03, 0.03);
+      pouchL.rotation.z = 0.08;
+      const pouchFlapL = new THREE.Mesh(createRoundedGearGeo(0.128, 0.06, 0.17, 0.02), matKneePad);
+      pouchFlapL.position.set(-0.32, 0.11, 0.03);
+      const screwdriver = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.14, 10), matHardHat);
+      screwdriver.position.set(-0.31, 0.16, -0.01);
+      screwdriver.rotation.z = 0.18;
+
+      const pouchR = new THREE.Mesh(createRoundedGearGeo(0.115, 0.18, 0.15, 0.03), matBelt);
+      pouchR.position.set(0.315, 0.04, 0.04);
+      pouchR.rotation.z = -0.08;
 
       const radioGrp = new THREE.Group();
-      radioGrp.position.set(0.21, 0.1, 0.25);
-      const radioBody = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.08), matKneePad);
-      const radioAnt = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.28, 8), matKneePad);
-      radioAnt.position.set(0.03, 0.22, 0);
-      const radioLed = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), matLimbleGlow);
-      radioLed.position.set(-0.02, 0.08, 0.042);
-      radioGrp.add(radioBody, radioAnt, radioLed);
+      radioGrp.position.set(0.20, 0.09, 0.235);
+      radioGrp.rotation.y = 0.25;
+      const radioBody = new THREE.Mesh(createRoundedGearGeo(0.105, 0.20, 0.065, 0.02), matKneePad);
+      const radioGrille = new THREE.Mesh(createRoundedGearGeo(0.075, 0.08, 0.015, 0.01), matBelt);
+      radioGrille.position.set(0, 0.02, 0.032);
+      const radioAnt = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.013, 0.27, 10), matKneePad);
+      radioAnt.position.set(0.028, 0.21, 0);
+      const radioLed = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), matLimbleGlow);
+      radioLed.position.set(-0.024, 0.075, 0.038);
+      radioGrp.add(radioBody, radioGrille, radioAnt, radioLed);
 
-      const carabiner = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 6, 12), matPipe);
-      carabiner.position.set(-0.18, 0.03, 0.25);
-      pelvis.add(hipMesh, beltMesh, pouchL, pouchR, radioGrp, carabiner);
+      const carabiner = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.012, 8, 16), matChrome);
+      carabiner.position.set(-0.175, 0.025, 0.242);
+      carabiner.rotation.y = -0.25;
+      pelvis.add(hipMesh, beltMesh, beltBuckle, pouchL, pouchFlapL, screwdriver, pouchR, radioGrp, carabiner);
 
-      // Upper Body / Chest Group
+      // Upper Body / Sculpted Athletic Torso & High-Vis Vest
       const upperBody = new THREE.Group();
-      upperBody.position.y = 0.15;
+      upperBody.position.y = 0.14;
       pelvis.add(upperBody);
 
-      // Under-layer Navy Work Shirt Collar + Tapered Athletic Torso
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.21, 0.12, 16), matShirtNavy);
-      collar.position.y = 0.74;
-      const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.355, 0.265, 0.72, 22), matVest);
-      chest.position.y = 0.37;
-      chest.scale.set(1.08, 1, 0.72);
+      const backSculpt = (a) => {
+        const back = Math.max(0, Math.sin(a)); // +Z back
+        const front = Math.max(0, -Math.sin(a)); // -Z chest
+        const spine = Math.exp(-Math.pow(Math.cos(a) * 5.2, 2));
+        const scapulae = Math.exp(-Math.pow((Math.abs(Math.cos(a)) - 0.58) * 3.4, 2));
+        return 1.0 - back * spine * 0.095 + back * scapulae * 0.065 + front * 0.04;
+      };
+      const chestGeo = createSculptedLoft([
+        { y: 0.00, rx: 0.276, rz: 0.205, cz: 0.000 },
+        { y: 0.08, rx: 0.282, rz: 0.208, cz: 0.005 },
+        { y: 0.18, rx: 0.296, rz: 0.216, cz: 0.010, shape: backSculpt },
+        { y: 0.30, rx: 0.324, rz: 0.228, cz: 0.012, shape: backSculpt },
+        { y: 0.44, rx: 0.358, rz: 0.240, cz: 0.010, shape: backSculpt },
+        { y: 0.58, rx: 0.382, rz: 0.242, cz: 0.005, shape: backSculpt },
+        { y: 0.68, rx: 0.372, rz: 0.226, cz: -0.005, shape: backSculpt },
+        { y: 0.74, rx: 0.315, rz: 0.190, cz: -0.010 },
+        { y: 0.79, rx: 0.205, rz: 0.150, cz: -0.010 }
+      ], 32, true, true);
+      const chest = new THREE.Mesh(chestGeo, matVest);
       chest.castShadow = true;
 
-      // Dark Navy Vest Hem & Armhole Trim Piping
-      const vestHem = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.27, 0.055, 20), matVestTrim);
-      vestHem.position.y = 0.03;
-      vestHem.scale.set(1.09, 1, 0.74);
+      // Sculpted Navy Work Shirt Collar & Shoulder Yoke Trim
+      const collarGeo = createSculptedLoft([
+        { y: 0.73, rx: 0.215, rz: 0.165, cz: -0.01 },
+        { y: 0.79, rx: 0.162, rz: 0.145, cz: -0.008 },
+        { y: 0.85, rx: 0.142, rz: 0.132, cz: -0.004 }
+      ], 24, true, false);
+      const collar = new THREE.Mesh(collarGeo, matShirtNavy);
 
-      // ANSI Class-3 Reflective Horizontal Bands + Crisp X-Back Reflective Straps!
-      const refBand1 = new THREE.Mesh(new THREE.CylinderGeometry(0.338, 0.324, 0.082, 22), matReflective);
-      refBand1.position.y = 0.51;
-      refBand1.scale.set(1.1, 1, 0.745);
-      const refBand2 = new THREE.Mesh(new THREE.CylinderGeometry(0.302, 0.288, 0.082, 22), matReflective);
-      refBand2.position.y = 0.23;
-      refBand2.scale.set(1.1, 1, 0.745);
+      // Subtle contoured shoulder-armhole dark piping rings
+      const armholeL = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.018, 10, 22), matVestTrim);
+      armholeL.position.set(-0.365, 0.625, 0);
+      armholeL.rotation.y = Math.PI / 2;
+      armholeL.rotation.x = 0.12;
+      const armholeR = armholeL.clone();
+      armholeR.position.x = 0.365;
+      upperBody.add(chest, collar, armholeL, armholeR);
 
-      const xStrap1 = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.56, 0.025), matReflective);
-      xStrap1.position.set(0, 0.44, 0.245);
-      xStrap1.rotation.z = 0.52;
-      const xStrap2 = xStrap1.clone();
-      xStrap2.rotation.z = -0.52;
-      upperBody.add(collar, chest, vestHem, refBand1, refBand2, xStrap1, xStrap2);
-
-      // Sculpted Deltoid Shoulder Caps
-      const shL = new THREE.Mesh(new THREE.SphereGeometry(0.162, 16, 14), matJacketOrange);
-      shL.position.set(-0.39, 0.65, 0);
-      shL.scale.set(1, 0.92, 0.92);
-      const shR = shL.clone();
-      shR.position.x = 0.39;
+      // Sculpted Anatomical Deltoid Shoulder Caps
+      const deltGeo = createSculptedLoft([
+        { y: -0.14, rx: 0.118, rz: 0.115 },
+        { y: -0.05, rx: 0.148, rz: 0.142 },
+        { y:  0.04, rx: 0.155, rz: 0.145 },
+        { y:  0.11, rx: 0.125, rz: 0.118 },
+        { y:  0.15, rx: 0.065, rz: 0.062 }
+      ], 22, true, true);
+      const shL = new THREE.Mesh(deltGeo, matJacketOrange);
+      shL.position.set(-0.40, 0.635, 0.005);
+      shL.rotation.z = 0.22;
+      const shR = new THREE.Mesh(deltGeo, matJacketOrange);
+      shR.position.set(0.40, 0.635, 0.005);
+      shR.rotation.z = -0.22;
       upperBody.add(shL, shR);
 
-      // Neck, Sculpted Head, Ears & Pro Hard Hat with Rear Suspension Harness
+      // Sculpted Neck, Anatomical Head, Ears, Hair Fade & Lathe-Sculpted Hard Hat
       const headGrp = new THREE.Group();
-      headGrp.position.y = 0.79;
+      headGrp.position.y = 0.81;
       upperBody.add(headGrp);
 
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.125, 0.16, 14), matSkin);
-      neck.position.y = 0.06;
-      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.225, 20, 18), matSkin);
-      skull.position.y = 0.27;
-      skull.scale.set(0.95, 1.07, 1.0);
+      const neckGeo = createSculptedLoft([
+        { y: -0.02, rx: 0.132, rz: 0.122, cz: -0.005 },
+        { y:  0.05, rx: 0.110, rz: 0.106, cz: -0.002 },
+        { y:  0.13, rx: 0.106, rz: 0.104, cz:  0.000 },
+        { y:  0.17, rx: 0.118, rz: 0.115, cz:  0.002 }
+      ], 22, true, false);
+      const neck = new THREE.Mesh(neckGeo, matSkin);
 
-      const earL = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), matSkin);
-      earL.position.set(-0.215, 0.26, 0);
-      earL.scale.set(0.55, 1.15, 0.85);
-      const earR = earL.clone();
-      earR.position.x = 0.215;
+      const headGeo = createSculptedLoft([
+        { y: 0.13, rx: 0.105, rz: 0.118, cz: -0.025 },
+        { y: 0.18, rx: 0.158, rz: 0.178, cz: -0.015 },
+        { y: 0.25, rx: 0.195, rz: 0.212, cz:  0.000 },
+        { y: 0.33, rx: 0.212, rz: 0.228, cz:  0.008 },
+        { y: 0.41, rx: 0.205, rz: 0.222, cz:  0.006 },
+        { y: 0.48, rx: 0.165, rz: 0.182, cz:  0.000 },
+        { y: 0.52, rx: 0.092, rz: 0.102, cz: -0.005 }
+      ], 28, true, true);
+      const skull = new THREE.Mesh(headGeo, matSkin);
 
-      const hairBack = new THREE.Mesh(
-        new THREE.SphereGeometry(0.232, 18, 12, 0, Math.PI * 2, Math.PI * 0.4, Math.PI * 0.38),
-        new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.85 })
-      );
-      hairBack.position.y = 0.27;
+      // Sculpted Ears
+      const earGeo = createSculptedLoft([
+        { y: -0.045, rx: 0.018, rz: 0.028 },
+        { y:  0.000, rx: 0.032, rz: 0.044 },
+        { y:  0.042, rx: 0.028, rz: 0.040 },
+        { y:  0.062, rx: 0.014, rz: 0.022 }
+      ], 14, true, true);
+      const earL = new THREE.Mesh(earGeo, matSkin);
+      earL.position.set(-0.205, 0.29, 0.015);
+      earL.rotation.y = -0.22;
+      const earR = new THREE.Mesh(earGeo, matSkin);
+      earR.position.set(0.205, 0.29, 0.015);
+      earR.rotation.y = 0.22;
 
-      // Contoured Hard Hat Shell + Ribbed Crown + Visor Brim + Rear Ratchet Harness
-      const hatDome = new THREE.Mesh(new THREE.SphereGeometry(0.282, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), matHardHat);
-      hatDome.position.y = 0.33;
-      const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.072, 0.46, 12), matHardHat);
-      hatCrown.rotation.x = Math.PI / 2;
-      hatCrown.position.y = 0.585;
-      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.33, 0.038, 22), matHardHat);
-      hatBrim.position.set(0, 0.33, -0.055);
-      const harnessBand = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.018, 8, 18, Math.PI), matKneePad);
-      harnessBand.position.set(0, 0.27, 0.04);
-      harnessBand.rotation.x = 0.32;
-      const ratchetKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.032, 12), matKneePad);
+      // Sculpted Tapered Hair Fade on Back & Sides
+      const hairGeo = createSculptedLoft([
+        { y: 0.21, rx: 0.175, rz: 0.195, cz: 0.018, shape: (a) => Math.sin(a) > -0.15 ? 1.03 : 0.88 },
+        { y: 0.28, rx: 0.206, rz: 0.222, cz: 0.014, shape: (a) => Math.sin(a) > -0.2 ? 1.03 : 0.90 },
+        { y: 0.36, rx: 0.218, rz: 0.234, cz: 0.010 }
+      ], 26, true, false);
+      const hairBack = new THREE.Mesh(hairGeo, matHair);
+
+      // Contoured Industrial Hard Hat via LatheGeometry + Rain Trough + Swept Visor + Crown Ridge
+      const hatPts = [
+        new THREE.Vector2(0.001, 0.625),
+        new THREE.Vector2(0.085, 0.618),
+        new THREE.Vector2(0.175, 0.585),
+        new THREE.Vector2(0.238, 0.525),
+        new THREE.Vector2(0.268, 0.445),
+        new THREE.Vector2(0.278, 0.372),
+        new THREE.Vector2(0.305, 0.352),
+        new THREE.Vector2(0.308, 0.338),
+        new THREE.Vector2(0.265, 0.342)
+      ];
+      const hatDome = new THREE.Mesh(new THREE.LatheGeometry(hatPts, 32), matHardHat);
+      hatDome.scale.set(0.96, 1.0, 1.06);
+      hatDome.castShadow = true;
+
+      // Swept Front Visor Brim (-Z)
+      const visorShape = new THREE.Shape();
+      visorShape.absarc(0, 0, 0.285, Math.PI * 0.15, Math.PI * 0.85, false);
+      visorShape.quadraticCurveTo(0, 0.43, 0.285 * Math.cos(Math.PI * 0.15), 0.285 * Math.sin(Math.PI * 0.15));
+      const visorGeo = new THREE.ExtrudeGeometry(visorShape, {
+        depth: 0.02,
+        bevelEnabled: true,
+        bevelThickness: 0.008,
+        bevelSize: 0.008,
+        bevelSegments: 2
+      });
+      const hatVisor = new THREE.Mesh(visorGeo, matHardHat);
+      hatVisor.rotation.x = -Math.PI / 2 - 0.12;
+      hatVisor.position.set(0, 0.355, -0.02);
+
+      // Raised Structural Center Crown Ridge (curved along top of helmet)
+      const crownCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.42, 0.265),
+        new THREE.Vector3(0, 0.59, 0.145),
+        new THREE.Vector3(0, 0.635, 0.0),
+        new THREE.Vector3(0, 0.59, -0.155),
+        new THREE.Vector3(0, 0.42, -0.275)
+      ]);
+      const hatCrown = new THREE.Mesh(new THREE.TubeGeometry(crownCurve, 20, 0.038, 10, false), matHardHat);
+      hatCrown.scale.set(1.25, 0.72, 1.0);
+
+      // Rear Ratchet Suspension Cradle + Adjustment Knob
+      const harnessCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.22, 0.33, 0.02),
+        new THREE.Vector3(-0.18, 0.265, 0.18),
+        new THREE.Vector3(0, 0.245, 0.242),
+        new THREE.Vector3(0.18, 0.265, 0.18),
+        new THREE.Vector3(0.22, 0.33, 0.02)
+      ]);
+      const harnessBand = new THREE.Mesh(new THREE.TubeGeometry(harnessCurve, 18, 0.015, 8, false), matKneePad);
+      const ratchetKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.040, 0.032, 14), matKneePad);
       ratchetKnob.rotation.x = Math.PI / 2;
-      ratchetKnob.position.set(0, 0.24, 0.24);
-      const hatCog = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 8), matLimbleGlow);
-      hatCog.rotation.x = Math.PI / 2;
-      hatCog.position.set(0, 0.45, 0.272);
-      headGrp.add(neck, skull, earL, earR, hairBack, hatDome, hatCrown, hatBrim, harnessBand, ratchetKnob, hatCog);
+      ratchetKnob.position.set(0, 0.245, 0.255);
 
-      // Articulated 2-Segment Arms (Shoulder -> Upper Arm -> Elbow Pad -> Forearm -> Glove + Thumb)
+      // 3D Limble Green Cog Emblem on Back of Hard Hat
+      const miniCogShape = new THREE.Shape();
+      const teeth = 8, rOut = 0.068, rIn = 0.050;
+      for (let i = 0; i < teeth * 2; i++) {
+        const a = (i / (teeth * 2)) * Math.PI * 2;
+        const r = i % 2 === 0 ? rOut : rIn;
+        if (i === 0) miniCogShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else miniCogShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      miniCogShape.closePath();
+      const holePath = new THREE.Path();
+      holePath.absarc(0, 0, 0.024, 0, Math.PI * 2, true);
+      miniCogShape.holes.push(holePath);
+      const hatCog = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(miniCogShape, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 2 }),
+        matLimbleGlow
+      );
+      hatCog.position.set(0, 0.455, 0.268);
+      hatCog.rotation.x = -0.28;
+      headGrp.add(neck, skull, earL, earR, hairBack, hatDome, hatVisor, hatCrown, harnessBand, ratchetKnob, hatCog);
+
+      // Sculpted 2-Segment Arms (Bicep/Tricep Loft -> Elbow Pad -> Tapered Forearm -> Sculpted Gloved Hand)
       function buildArticulatedArm(side) {
         const shoulder = new THREE.Group();
-        shoulder.position.set(side * 0.405, 0.64, 0);
+        shoulder.position.set(side * 0.415, 0.625, 0.005);
 
-        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.094, 0.36, 14), matJacketOrange);
-        upperArm.position.y = -0.18;
+        const upperArmGeo = createSculptedLoft([
+          { y: -0.36, rx: 0.088, rz: 0.088 },
+          { y: -0.28, rx: 0.098, rz: 0.102, cz: 0.004 },
+          { y: -0.17, rx: 0.114, rz: 0.118, cz: -0.004 }, // bicep/tricep fullness
+          { y: -0.06, rx: 0.118, rz: 0.118 },
+          { y:  0.02, rx: 0.108, rz: 0.105 }
+        ], 22, true, true);
+        const upperArm = new THREE.Mesh(upperArmGeo, matJacketOrange);
+        upperArm.castShadow = true;
         shoulder.add(upperArm);
 
         const elbow = new THREE.Group();
         elbow.position.y = -0.36;
-        const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.096, 14, 12), matJacketOrange);
-        const elbowPad = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), matKneePad);
-        elbowPad.position.set(0, 0, 0.062);
-        elbowPad.scale.set(0.95, 1.1, 0.55);
+        const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 14), matJacketOrange);
+        const elbowPad = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), matKneePad);
+        elbowPad.position.set(0, 0, 0.056);
+        elbowPad.scale.set(0.92, 1.15, 0.48);
         elbow.add(elbowJoint, elbowPad);
 
-        const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.074, 0.34, 14), matJacketOrange);
-        forearm.position.y = -0.17;
-        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.082, 0.068, 14), matReflective);
-        cuff.position.y = -0.24;
-        const wristCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.076, 0.045, 12), matGlove);
-        wristCuff.position.y = -0.32;
-        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.084, 14, 12), matGlove);
-        hand.scale.set(0.88, 1.08, 1.05);
-        hand.position.y = -0.38;
-        const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.08, 8), matGlove);
-        thumb.position.set(-side * 0.065, -0.37, -0.04);
-        thumb.rotation.z = side * 0.55;
-        elbow.add(forearm, cuff, wristCuff, hand, thumb);
+        const forearmGeo = createSculptedLoft([
+          { y: -0.34, rx: 0.068, rz: 0.064 },
+          { y: -0.26, rx: 0.078, rz: 0.074 },
+          { y: -0.14, rx: 0.094, rz: 0.092, cz: -0.004 }, // forearm muscle fullness
+          { y: -0.04, rx: 0.092, rz: 0.090 },
+          { y:  0.01, rx: 0.086, rz: 0.084 }
+        ], 22, true, true);
+        const forearm = new THREE.Mesh(forearmGeo, matJacketOrange);
+        forearm.castShadow = true;
+
+        // Contoured reflective sleeve band hugging exact forearm taper
+        const cuffGeo = createSculptedLoft([
+          { y: -0.275, rx: 0.080, rz: 0.076 },
+          { y: -0.215, rx: 0.089, rz: 0.086 }
+        ], 22, false, false);
+        const cuff = new THREE.Mesh(cuffGeo, matReflective);
+
+        const wristCuff = new THREE.Mesh(createSculptedLoft([
+          { y: -0.355, rx: 0.076, rz: 0.072 },
+          { y: -0.305, rx: 0.079, rz: 0.075 }
+        ], 18, true, true), matGlove);
+
+        // Sculpted Tactical Work Glove (Palm + Knuckle Guard + Curled Fingers + Thumb)
+        const hand = new THREE.Group();
+        hand.position.y = -0.39;
+        const palm = new THREE.Mesh(createRoundedGearGeo(0.095, 0.105, 0.062, 0.022), matGlove);
+        const knuckle = new THREE.Mesh(createRoundedGearGeo(0.096, 0.032, 0.035, 0.012), matKneePad);
+        knuckle.position.set(0, -0.035, 0.025);
+        const fingers = new THREE.Mesh(createRoundedGearGeo(0.088, 0.068, 0.056, 0.02), matGlove);
+        fingers.position.set(0, -0.062, -0.022);
+        fingers.rotation.x = 0.42;
+        const thumb = new THREE.Mesh(createSculptedLoft([
+          { y: -0.04, rx: 0.020, rz: 0.020 },
+          { y:  0.00, rx: 0.024, rz: 0.024 },
+          { y:  0.04, rx: 0.018, rz: 0.018 }
+        ], 12, true, true), matGlove);
+        thumb.position.set(-side * 0.056, -0.01, -0.032);
+        thumb.rotation.set(0.35, 0, side * 0.55);
+        hand.add(palm, knuckle, fingers, thumb);
+
+        elbow.add(forearm, cuff, wristCuff, hand);
         shoulder.add(elbow);
 
         return { shoulder, elbow, hand };
@@ -1568,73 +2342,122 @@
       const rightArm = buildArticulatedArm(1);
       upperBody.add(leftArm.shoulder, rightArm.shoulder);
 
-      // Detailed Combination Wrench in Left Hand
+      // Detailed Sculpted Combination Wrench in Left Hand
       const wrenchGroup = new THREE.Group();
-      wrenchGroup.position.set(-0.02, -0.4, -0.12);
-      const wShaft = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.032, 0.64), matPipe);
-      const wJaw = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.038, 8, 14, Math.PI * 1.45), matPipe);
-      wJaw.position.set(0, 0, -0.36);
+      wrenchGroup.position.set(-0.01, -0.43, -0.08);
+      wrenchGroup.rotation.x = 0.25;
+      const wShaft = new THREE.Mesh(createRoundedGearGeo(0.052, 0.026, 0.62, 0.01), matChrome);
+      const wJaw = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.034, 10, 18, Math.PI * 1.45), matChrome);
+      wJaw.position.set(0, 0, -0.35);
       wJaw.rotation.x = Math.PI / 2;
-      const wRing = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.028, 8, 14), matPipe);
-      wRing.position.set(0, 0, 0.34);
+      const wRing = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.026, 10, 18), matChrome);
+      wRing.position.set(0, 0, 0.33);
       wRing.rotation.x = Math.PI / 2;
       wrenchGroup.add(wShaft, wJaw, wRing);
       leftArm.elbow.add(wrenchGroup);
 
-      // Ruggedized Bumper-Case Limble Mobile Phone in Right Hand (with Limble Cog UI!)
+      // Ruggedized Beveled Limble Mobile Phone in Right Hand (with Limble Cog UI!)
       const phoneGrp = new THREE.Group();
-      phoneGrp.position.set(0.05, -0.39, -0.17);
-      phoneGrp.rotation.set(-0.52, -0.18, 0);
-      const phoneCase = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.42, 0.062), matKneePad);
-      const phoneBumper = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.435, 0.044), matYellowRail);
-      const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.36), new THREE.MeshBasicMaterial({ map: limblePhoneTex }));
-      phoneScreen.position.z = 0.034;
+      phoneGrp.position.set(0.03, -0.42, -0.14);
+      phoneGrp.rotation.set(-0.85, -0.22, 0.12);
+      const phoneCase = new THREE.Mesh(createRoundedGearGeo(0.265, 0.415, 0.055, 0.035), matKneePad);
+      const phoneBumper = new THREE.Mesh(createRoundedGearGeo(0.282, 0.432, 0.036, 0.04), matYellowRail);
+      const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.215, 0.355), new THREE.MeshBasicMaterial({ map: limblePhoneTex }));
+      phoneScreen.position.z = 0.036;
       const phoneScreenBack = phoneScreen.clone();
-      phoneScreenBack.position.z = -0.034;
+      phoneScreenBack.position.z = -0.036;
       phoneScreenBack.rotation.y = Math.PI;
       phoneGrp.add(phoneCase, phoneBumper, phoneScreen, phoneScreenBack);
       rightArm.elbow.add(phoneGrp);
 
-      // Articulated 3-Segment Legs (Hip -> Cargo Thigh -> Knee Pad -> Shin -> Ankle -> Steel-Toe Boot)
+      // Sculpted 3-Segment Legs (Organic Thigh -> Molded Knee Pad -> Sculpted Calf -> Lugged Steel-Toe Boot)
       function buildArticulatedLeg(side) {
         const hip = new THREE.Group();
-        hip.position.set(side * 0.165, -0.06, 0);
+        hip.position.set(side * 0.155, -0.08, 0.01);
 
-        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.138, 0.112, 0.47, 16), matPants);
-        thigh.position.y = -0.235;
+        // Organic Lofted Thigh (Quad/Hamstring taper)
+        const thighGeo = createSculptedLoft([
+          { y: -0.46, rx: 0.104, rz: 0.106, cz:  0.002 },
+          { y: -0.36, rx: 0.118, rz: 0.122, cz: -0.004 },
+          { y: -0.22, rx: 0.136, rz: 0.142, cz: -0.005 },
+          { y: -0.08, rx: 0.148, rz: 0.150, cz:  0.004 },
+          { y:  0.04, rx: 0.142, rz: 0.142, cz:  0.006 }
+        ], 24, true, true);
+        const thigh = new THREE.Mesh(thighGeo, matPants);
         thigh.castShadow = true;
-        // Side cargo pocket
-        const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.17, 0.14), matPantsDark);
-        pocket.position.set(side * 0.12, -0.22, 0.01);
-        hip.add(thigh, pocket);
+
+        // Beveled Side Cargo Pocket hugging outer thigh
+        const pocket = new THREE.Mesh(createRoundedGearGeo(0.046, 0.165, 0.135, 0.018), matPantsDark);
+        pocket.position.set(side * 0.125, -0.21, 0.005);
+        pocket.rotation.z = side * 0.08;
+        const pocketFlap = new THREE.Mesh(createRoundedGearGeo(0.052, 0.042, 0.142, 0.012), matKneePad);
+        pocketFlap.position.set(side * 0.13, -0.135, 0.005);
+        hip.add(thigh, pocket, pocketFlap);
 
         const knee = new THREE.Group();
-        knee.position.y = -0.47;
-        const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.112, 14, 12), matPants);
-        // Molded Industrial Knee Pad + Rear Strap
-        const kneePad = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), matKneePad);
-        kneePad.position.set(0, 0, -0.065);
-        kneePad.scale.set(0.95, 1.15, 0.6);
-        const kneeStrap = new THREE.Mesh(new THREE.CylinderGeometry(0.114, 0.114, 0.045, 14), matKneePad);
-        knee.add(kneeCap, kneePad, kneeStrap);
+        knee.position.y = -0.46;
+        const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.106, 18, 14), matPants);
+        // Sculpted Molded Industrial Knee Pad + Contoured Rear Strap
+        const kneePad = new THREE.Mesh(new THREE.SphereGeometry(0.104, 16, 12), matKneePad);
+        kneePad.position.set(0, 0.005, -0.058);
+        kneePad.scale.set(0.92, 1.18, 0.54);
+        const kneeStrapTop = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.016, 8, 20), matKneePad);
+        kneeStrapTop.rotation.x = Math.PI / 2;
+        kneeStrapTop.position.y = 0.042;
+        const kneeStrapBot = kneeStrapTop.clone();
+        kneeStrapBot.position.y = -0.042;
+        knee.add(kneeCap, kneePad, kneeStrapTop, kneeStrapBot);
 
-        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.088, 0.4, 16), matJacketOrange);
-        shin.position.y = -0.2;
-        const shinStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.104, 0.098, 0.072, 16), matReflective);
-        shinStripe.position.y = -0.21;
-        knee.add(shin, shinStripe);
+        // Organic Sculpted Calf / Shin (Gastrocnemius bulge in +Z tapering to Achilles!)
+        const shinGeo = createSculptedLoft([
+          { y: -0.41, rx: 0.078, rz: 0.082, cz: -0.004 }, // slender ankle
+          { y: -0.32, rx: 0.086, rz: 0.092, cz:  0.004 },
+          { y: -0.20, rx: 0.102, rz: 0.114, cz:  0.018 }, // sculpted calf muscle belly
+          { y: -0.10, rx: 0.110, rz: 0.120, cz:  0.016 },
+          { y:  0.00, rx: 0.104, rz: 0.106, cz:  0.002 }
+        ], 24, true, true);
+        const shin = new THREE.Mesh(shinGeo, matShinOrange);
+        shin.castShadow = true;
+        knee.add(shin);
 
-        // Articulated Ankle + Sculpted Steel-Toe Work Boot
+        // Articulated Ankle + Sculpted Multi-Part Steel-Toe Work Boot (ZERO boxes!)
         const ankle = new THREE.Group();
         ankle.position.y = -0.41;
-        const bootCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.098, 0.11, 14), matBoot);
-        bootCollar.position.y = -0.02;
-        const bootUpper = new THREE.Mesh(new THREE.SphereGeometry(0.104, 14, 12), matBoot);
-        bootUpper.scale.set(0.96, 0.72, 1.58);
-        bootUpper.position.set(0, -0.08, -0.085);
-        const bootSole = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.055, 0.35), matBootSole);
-        bootSole.position.set(0, -0.135, -0.075);
-        ankle.add(bootCollar, bootUpper, bootSole);
+
+        const bootShaftGeo = createSculptedLoft([
+          { y: -0.105, rx: 0.098, rz: 0.106, cz:  0.008 },
+          { y: -0.040, rx: 0.092, rz: 0.098, cz:  0.002 },
+          { y:  0.025, rx: 0.096, rz: 0.100, cz:  0.000 },
+          { y:  0.048, rx: 0.088, rz: 0.092, cz:  0.000 }
+        ], 20, true, true);
+        const bootCollar = new THREE.Mesh(bootShaftGeo, matBoot);
+
+        // Padded Ankle Collar Cushion
+        const collarPad = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.022, 10, 20), matBelt);
+        collarPad.rotation.x = Math.PI / 2;
+        collarPad.position.y = 0.032;
+
+        // Sculpted Boot Vamp & Rounded Steel-Toe Box (lofted horizontally along -Z!)
+        const vampGeo = createSculptedLoft([
+          { y: -0.11, rx: 0.092, rz: 0.072 }, // heel
+          { y: -0.02, rx: 0.098, rz: 0.082 }, // instep
+          { y:  0.08, rx: 0.096, rz: 0.072 }, // forefoot
+          { y:  0.17, rx: 0.084, rz: 0.058 }, // steel-toe curve
+          { y:  0.22, rx: 0.052, rz: 0.036 }  // rounded toe tip
+        ], 20, true, true);
+        vampGeo.rotateX(-Math.PI / 2); // +Y becomes -Z (pointing forward!)
+        const bootUpper = new THREE.Mesh(vampGeo, matBoot);
+        bootUpper.position.set(0, -0.078, -0.02);
+
+        // Sculpted Lugged Outsole (Heel Block + Midfoot Arch + Forefoot Tread)
+        const heelBlock = new THREE.Mesh(createRoundedGearGeo(0.175, 0.048, 0.125, 0.025), matBootSole);
+        heelBlock.position.set(0, -0.132, 0.035);
+        const foreSole = new THREE.Mesh(createRoundedGearGeo(0.185, 0.042, 0.215, 0.035), matBootSole);
+        foreSole.position.set(0, -0.132, -0.125);
+        const archBridge = new THREE.Mesh(createRoundedGearGeo(0.145, 0.026, 0.09, 0.015), matBootSole);
+        archBridge.position.set(0, -0.122, -0.03);
+
+        ankle.add(bootCollar, collarPad, bootUpper, heelBlock, foreSole, archBridge);
         knee.add(ankle);
 
         hip.add(knee);
@@ -1644,6 +2467,330 @@
       const leftLeg = buildArticulatedLeg(-1);
       const rightLeg = buildArticulatedLeg(1);
       pelvis.add(leftLeg.hip, rightLeg.hip);
+
+      // =========================================================================
+      // HIGH-GRANULARITY SCULPTED 3D CAT MODEL (EXCLUSIVELY FOR CAT MODE!)
+      // =========================================================================
+      const catBody = new THREE.Group();
+      catBody.visible = false;
+      techRig.add(catBody);
+
+      function createCatFurTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const g = c.getContext('2d');
+        // Rich ginger-orange tabby coat
+        g.fillStyle = '#f59e0b';
+        g.fillRect(0, 0, 512, 512);
+
+        // Soft cream chest/belly panel on front (u = 0.75 -> x = 384)
+        const bellyGrad = g.createLinearGradient(310, 0, 458, 0);
+        bellyGrad.addColorStop(0, 'rgba(255, 247, 237, 0)');
+        bellyGrad.addColorStop(0.3, 'rgba(255, 247, 237, 0.92)');
+        bellyGrad.addColorStop(0.7, 'rgba(255, 247, 237, 0.92)');
+        bellyGrad.addColorStop(1, 'rgba(255, 247, 237, 0)');
+        g.fillStyle = bellyGrad;
+        g.fillRect(300, 0, 170, 512);
+
+        // Organic marmalade tabby tiger stripes wrapping back & flanks
+        g.strokeStyle = '#c2410c';
+        g.lineCap = 'round';
+        for (let y = 26; y < 490; y += 44) {
+          g.lineWidth = 13;
+          g.beginPath();
+          g.moveTo(20, y);
+          g.quadraticCurveTo(128, y + 18, 250, y - 4);
+          g.stroke();
+        }
+        // Subtle fur strand micro-grain
+        g.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        g.lineWidth = 1.5;
+        for (let i = 0; i < 650; i++) {
+          const fx = (i * 73) % 512;
+          const fy = (i * 41) % 512;
+          g.beginPath();
+          g.moveTo(fx, fy);
+          g.lineTo(fx + 2, fy + 10);
+          g.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        return tex;
+      }
+
+      const catFurTex = createCatFurTexture();
+      const matCatFur = new THREE.MeshStandardMaterial({
+        map: catFurTex,
+        bumpMap: weaveBump,
+        bumpScale: 0.018,
+        roughness: 0.56,
+        metalness: 0.03
+      });
+      const matCatCream = new THREE.MeshStandardMaterial({ color: 0xfff7ed, roughness: 0.62 });
+      const matCatPink = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.45 });
+      const matNeonCyan = new THREE.MeshBasicMaterial({ color: 0x00f5d4 });
+      const matNeonPink = new THREE.MeshBasicMaterial({ color: 0xff2a85 });
+      const matClubVest = new THREE.MeshStandardMaterial({
+        map: vestTex,
+        emissive: 0x22c55e,
+        emissiveIntensity: 0.22,
+        roughness: 0.34,
+        metalness: 0.15
+      });
+
+      // Cat Pelvis
+      const catPelvis = new THREE.Group();
+      catPelvis.position.y = 1.02;
+      catBody.add(catPelvis);
+
+      const catHipGeo = createSculptedLoft([
+        { y: -0.14, rx: 0.23, rz: 0.18, cz: 0.02 },
+        { y: -0.05, rx: 0.27, rz: 0.21, cz: 0.03, shape: gluteShape },
+        { y:  0.05, rx: 0.26, rz: 0.20, cz: 0.015 },
+        { y:  0.14, rx: 0.24, rz: 0.19, cz: 0.005 }
+      ], 26, true, true);
+      const catHipMesh = new THREE.Mesh(catHipGeo, matCatFur);
+      catHipMesh.castShadow = true;
+
+      // Glowing Neon Club Belt
+      const catBelt = new THREE.Mesh(createSculptedLoft([
+        { y: 0.06, rx: 0.268, rz: 0.212, cz: 0.01 },
+        { y: 0.13, rx: 0.262, rz: 0.206, cz: 0.008 }
+      ], 24, true, true), matNeonPink);
+      catPelvis.add(catHipMesh, catBelt);
+
+      // Sculpted 4-Segment Articulated Swishing Cat Tail!
+      const catTailSegs = [];
+      let tailParent = catPelvis;
+      const tailSpec = [
+        { len: 0.28, r0: 0.064, r1: 0.058, y: 0.04, z: 0.20, mat: matCatFur },
+        { len: 0.30, r0: 0.058, r1: 0.052, y: 0.0,  z: 0.27, mat: matCatFur },
+        { len: 0.28, r0: 0.052, r1: 0.046, y: 0.0,  z: 0.29, mat: matCatFur },
+        { len: 0.24, r0: 0.046, r1: 0.024, y: 0.0,  z: 0.27, mat: matCatCream }
+      ];
+      tailSpec.forEach((ts, ti) => {
+        const piv = new THREE.Group();
+        piv.position.set(0, ts.y, ts.z);
+        const segGeo = createSculptedLoft([
+          { y: 0.0, rx: ts.r0, rz: ts.r0 },
+          { y: ts.len * 0.5, rx: (ts.r0 + ts.r1) * 0.52, rz: (ts.r0 + ts.r1) * 0.52 },
+          { y: ts.len, rx: ts.r1, rz: ts.r1 }
+        ], 16, true, true);
+        segGeo.rotateX(Math.PI / 2); // Extend backward along +Z!
+        const segMesh = new THREE.Mesh(segGeo, ts.mat);
+        piv.add(segMesh);
+        tailParent.add(piv);
+        catTailSegs.push(piv);
+        tailParent = piv;
+      });
+
+      // Cat Upper Body / Sleek Athletic Feline Torso + Limble Neon Safety Vest
+      const catUpperBody = new THREE.Group();
+      catUpperBody.position.y = 0.13;
+      catPelvis.add(catUpperBody);
+
+      const catChestGeo = createSculptedLoft([
+        { y: 0.00, rx: 0.245, rz: 0.195, cz: 0.005 },
+        { y: 0.14, rx: 0.268, rz: 0.208, cz: 0.010, shape: backSculpt },
+        { y: 0.32, rx: 0.305, rz: 0.224, cz: 0.010, shape: backSculpt },
+        { y: 0.50, rx: 0.335, rz: 0.232, cz: 0.004, shape: backSculpt },
+        { y: 0.64, rx: 0.312, rz: 0.210, cz: -0.004 },
+        { y: 0.74, rx: 0.205, rz: 0.155, cz: -0.008 }
+      ], 30, true, true);
+      const catChest = new THREE.Mesh(catChestGeo, matClubVest);
+      catChest.castShadow = true;
+
+      // Fluffy Cream Collar Ruff around Neck
+      const catRuff = new THREE.Mesh(createSculptedLoft([
+        { y: 0.68, rx: 0.215, rz: 0.185, cz: -0.006 },
+        { y: 0.75, rx: 0.185, rz: 0.165, cz: -0.004 },
+        { y: 0.80, rx: 0.145, rz: 0.135, cz: -0.002 }
+      ], 22, true, false), matCatCream);
+      catUpperBody.add(catChest, catRuff);
+
+      // Sculpted Feline Head, Cheek Tufts, Pointed Ears, Whiskers, Neon Visor & Mini Hard Hat
+      const catHeadGrp = new THREE.Group();
+      catHeadGrp.position.y = 0.77;
+      catUpperBody.add(catHeadGrp);
+
+      const catNeck = new THREE.Mesh(createSculptedLoft([
+        { y: -0.02, rx: 0.125, rz: 0.118 },
+        { y:  0.10, rx: 0.112, rz: 0.108 },
+        { y:  0.16, rx: 0.128, rz: 0.122 }
+      ], 20, true, false), matCatFur);
+
+      // Sculpted Feline Cranium with Soft Lateral Cheek Fur Tufts
+      const cheekTuft = (a) => 1.0 + Math.pow(Math.abs(Math.cos(a)), 3) * 0.16;
+      const catSkullGeo = createSculptedLoft([
+        { y: 0.12, rx: 0.135, rz: 0.138, cz: -0.015 },
+        { y: 0.19, rx: 0.218, rz: 0.205, cz: -0.010, shape: cheekTuft },
+        { y: 0.27, rx: 0.242, rz: 0.228, cz:  0.000, shape: cheekTuft },
+        { y: 0.36, rx: 0.232, rz: 0.224, cz:  0.005 },
+        { y: 0.44, rx: 0.195, rz: 0.190, cz:  0.004 },
+        { y: 0.50, rx: 0.120, rz: 0.118, cz:  0.000 }
+      ], 28, true, true);
+      const catSkull = new THREE.Mesh(catSkullGeo, matCatFur);
+      catSkull.castShadow = true;
+
+      // Sculpted Feline Muzzle + Cute Pink Nose + Whiskers (pointing forward -Z)
+      const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), matCatCream);
+      muzzle.scale.set(1.18, 0.82, 0.95);
+      muzzle.position.set(0, 0.235, -0.19);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), matCatPink);
+      nose.scale.set(1.2, 0.8, 0.8);
+      nose.position.set(0, 0.265, -0.28);
+
+      // Curved Cat Whiskers sticking out visibly on both sides!
+      [-1, 1].forEach((side) => {
+        [-0.03, 0.01, 0.05].forEach((wy) => {
+          const wc = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.11, 0.23 + wy, -0.19),
+            new THREE.Vector3(side * 0.26, 0.24 + wy * 1.4, -0.16),
+            new THREE.Vector3(side * 0.38, 0.22 + wy * 1.9, -0.10)
+          ]);
+          const wMesh = new THREE.Mesh(new THREE.TubeGeometry(wc, 8, 0.007, 6, false), matCatCream);
+          catHeadGrp.add(wMesh);
+        });
+      });
+
+      // Tall Sculpted Pointed Cat Ears (Outer Ginger Loft + Inner Pink Ear!)
+      const earOuterGeo = createSculptedLoft([
+        { y: 0.00, rx: 0.095, rz: 0.075 },
+        { y: 0.08, rx: 0.082, rz: 0.062, cz: -0.006 },
+        { y: 0.17, rx: 0.056, rz: 0.042, cz: -0.010 },
+        { y: 0.25, rx: 0.020, rz: 0.016, cz: -0.012 }
+      ], 16, true, true);
+      const earInnerGeo = createSculptedLoft([
+        { y: 0.02, rx: 0.062, rz: 0.028 },
+        { y: 0.14, rx: 0.038, rz: 0.018 },
+        { y: 0.22, rx: 0.012, rz: 0.008 }
+      ], 12, true, true);
+      [-1, 1].forEach((side) => {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.155, 0.44, 0.01);
+        earG.rotation.z = -side * 0.28;
+        earG.rotation.x = 0.08;
+        const eo = new THREE.Mesh(earOuterGeo, matCatFur);
+        const ei = new THREE.Mesh(earInnerGeo, matCatPink);
+        ei.position.set(0, 0.01, -0.036);
+        earG.add(eo, ei);
+        catHeadGrp.add(earG);
+      });
+
+      // Sleek Glowing Neon Cyber-Rave Visor Wrapping Front/Sides of Cat Head
+      const visorArc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.246, 0.246, 0.095, 22, 1, true, Math.PI * 0.62, Math.PI * 0.76),
+        matNeonCyan
+      );
+      visorArc.position.set(0, 0.31, -0.01);
+
+      // Compact Neon-Trimmed Mini Hard Hat perched between the Cat Ears + 3D Limble Cog on Back!
+      const miniHatDome = new THREE.Mesh(new THREE.LatheGeometry(hatPts, 24), matHardHat);
+      miniHatDome.scale.set(0.68, 0.76, 0.74);
+      miniHatDome.position.set(0, 0.17, 0.01);
+      const catHatCog = hatCog.clone();
+      catHatCog.position.set(0, 0.49, 0.205);
+      catHatCog.scale.set(0.85, 0.85, 0.85);
+
+      catHeadGrp.add(catNeck, catSkull, muzzle, nose, visorArc, miniHatDome, catHatCog);
+
+      // Sculpted Feline Arms & Paws
+      function buildCatArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.37, 0.59, 0.005);
+        const uArm = new THREE.Mesh(createSculptedLoft([
+          { y: -0.34, rx: 0.080, rz: 0.080 },
+          { y: -0.18, rx: 0.102, rz: 0.104 },
+          { y:  0.02, rx: 0.108, rz: 0.105 }
+        ], 20, true, true), matCatFur);
+        shoulder.add(uArm);
+
+        const elbow = new THREE.Group();
+        elbow.position.y = -0.34;
+        const eJoint = new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 12), matCatFur);
+        const fArm = new THREE.Mesh(createSculptedLoft([
+          { y: -0.32, rx: 0.064, rz: 0.064 },
+          { y: -0.15, rx: 0.084, rz: 0.084 },
+          { y:  0.01, rx: 0.080, rz: 0.080 }
+        ], 20, true, true), matCatFur);
+        // Glowing Neon Rave Wristband
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.018, 8, 18), side < 0 ? matNeonCyan : matNeonPink);
+        band.rotation.x = Math.PI / 2;
+        band.position.y = -0.27;
+        // Rounded Feline Paw (Cream)
+        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.086, 16, 14), matCatCream);
+        paw.scale.set(0.95, 1.05, 1.12);
+        paw.position.y = -0.36;
+        elbow.add(eJoint, fArm, band, paw);
+        shoulder.add(elbow);
+        return { shoulder, elbow, hand: paw };
+      }
+
+      const catLeftArm = buildCatArm(-1);
+      const catRightArm = buildCatArm(1);
+      catUpperBody.add(catLeftArm.shoulder, catRightArm.shoulder);
+
+      // Attach Wrench & Limble Mobile Phone to Cat Paws
+      const catWrench = wrenchGroup.clone();
+      catWrench.position.set(-0.01, -0.40, -0.08);
+      catLeftArm.elbow.add(catWrench);
+      const catPhone = phoneGrp.clone();
+      catPhone.position.set(0.03, -0.39, -0.14);
+      catRightArm.elbow.add(catPhone);
+
+      // Sculpted Feline Legs & Paws
+      function buildCatLeg(side) {
+        const hip = new THREE.Group();
+        hip.position.set(side * 0.145, -0.07, 0.01);
+        const thigh = new THREE.Mesh(createSculptedLoft([
+          { y: -0.44, rx: 0.095, rz: 0.098 },
+          { y: -0.22, rx: 0.132, rz: 0.142, cz: 0.012 },
+          { y:  0.02, rx: 0.136, rz: 0.138, cz: 0.010 }
+        ], 22, true, true), matCatFur);
+        thigh.castShadow = true;
+        hip.add(thigh);
+
+        const knee = new THREE.Group();
+        knee.position.y = -0.44;
+        const kCap = new THREE.Mesh(new THREE.SphereGeometry(0.096, 16, 12), matCatFur);
+        const shin = new THREE.Mesh(createSculptedLoft([
+          { y: -0.40, rx: 0.072, rz: 0.076 },
+          { y: -0.20, rx: 0.094, rz: 0.106, cz: 0.018 },
+          { y:  0.00, rx: 0.094, rz: 0.096 }
+        ], 22, true, true), matCatFur);
+        const legBand = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.018, 8, 18), side < 0 ? matNeonPink : matNeonCyan);
+        legBand.rotation.x = Math.PI / 2;
+        legBand.position.y = -0.33;
+        knee.add(kCap, shin, legBand);
+
+        const ankle = new THREE.Group();
+        ankle.position.y = -0.40;
+        const pawGeo = createSculptedLoft([
+          { y: -0.09, rx: 0.082, rz: 0.068 },
+          { y:  0.02, rx: 0.096, rz: 0.074 },
+          { y:  0.14, rx: 0.092, rz: 0.062 },
+          { y:  0.20, rx: 0.056, rz: 0.036 }
+        ], 18, true, true);
+        pawGeo.rotateX(-Math.PI / 2);
+        const pawMesh = new THREE.Mesh(pawGeo, matCatCream);
+        pawMesh.position.set(0, -0.075, -0.02);
+        const pinkPad = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), matCatPink);
+        pinkPad.scale.set(1.1, 0.35, 1.15);
+        pinkPad.position.set(0, -0.125, -0.06);
+        ankle.add(pawMesh, pinkPad);
+        knee.add(ankle);
+        hip.add(knee);
+        return { hip, knee, ankle };
+      }
+
+      const catLeftLeg = buildCatLeg(-1);
+      const catRightLeg = buildCatLeg(1);
+      catPelvis.add(catLeftLeg.hip, catRightLeg.hip);
+
+      const techRigParts = { body: techBody, pelvis, upperBody, headGrp, leftLeg, rightLeg, leftArm, rightArm };
+      const catRigParts = { body: catBody, pelvis: catPelvis, upperBody: catUpperBody, headGrp: catHeadGrp, leftLeg: catLeftLeg, rightLeg: catRightLeg, leftArm: catLeftArm, rightArm: catRightArm };
 
       // Auto-PM Green Scan Cone
       const scanCone = new THREE.Mesh(
@@ -1676,34 +2823,40 @@
         clearGroup(envGroup);
         rackSegments.length = 0;
 
+        // Swap Character Rig: Cat Model ONLY in Cat Mode!
+        const isCat = facilityId === 'catmode';
+        techBody.visible = !isCat;
+        catBody.visible = isCat;
+
         const fac = FACILITIES[facilityId];
-        scene.fog = new THREE.FogExp2(fac.fogColor, facilityId === 'refinery' ? 0.0085 : 0.0102);
+        scene.fog = new THREE.FogExp2(fac.fogColor, facilityId === 'refinery' ? 0.0085 : (isCat ? 0.0072 : 0.0102));
         hemiLight.color.setHex(fac.hemiSky);
         hemiLight.groundColor.setHex(fac.hemiGround);
         sunLight.color.setHex(fac.sunColor);
 
-        // Main Elevated Catwalk Deck
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.35, 230), matCatwalk);
+        // Main Elevated Catwalk Deck (Neon Rainbow Dancefloor in Cat Mode!)
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.35, 230), isCat ? matCatwalkNeon : matCatwalk);
         deck.position.set(0, -0.175, -90);
         deck.receiveShadow = true;
         envGroup.add(deck);
 
-        // Continuous Yellow Handrails & Side Pipelines
+        // Continuous Handrails & Side Pipelines (Glowing Neon Rails in Cat Mode!)
         [-3.82, 3.82].forEach((rx) => {
-          const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 230, 8), matYellowRail);
+          const railMat = isCat ? (rx < 0 ? matNeonCyan : matNeonPink) : matYellowRail;
+          const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 230, 8), railMat);
           topRail.rotation.x = Math.PI / 2;
           topRail.position.set(rx, 1.25, -90);
-          const midRail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 230, 8), matYellowRail);
+          const midRail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 230, 8), isCat ? matLimbleGlow : matYellowRail);
           midRail.rotation.x = Math.PI / 2;
           midRail.position.set(rx, 0.68, -90);
           const kickPlate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 230), matDarkSteel);
           kickPlate.position.set(rx, 0.11, -90);
           envGroup.add(topRail, midRail, kickPlate);
 
-          const sidePipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 230, 10), matPipe);
+          const sidePipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 230, 10), isCat ? matNeonPink : matPipe);
           sidePipe1.rotation.x = Math.PI / 2;
           sidePipe1.position.set(rx + (rx < 0 ? -0.65 : 0.65), 0.32, -90);
-          const sidePipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 230, 10), matRustPipe);
+          const sidePipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 230, 10), isCat ? matNeonCyan : matRustPipe);
           sidePipe2.rotation.x = Math.PI / 2;
           sidePipe2.position.set(rx + (rx < 0 ? -1.18 : 1.18), 0.1, -90);
           envGroup.add(sidePipe1, sidePipe2);
@@ -1772,6 +2925,31 @@
           );
           stack.position.set(21, 13.5, -114);
           envGroup.add(stack);
+        } else if (facilityId === 'catmode') {
+          // CAT MODE: 360° Psychedelic Neon Nightclub Dome + Glowing Dancefloor Void!
+          const clubDome = new THREE.Mesh(
+            new THREE.CylinderGeometry(155, 155, 128, 40, 1, true),
+            new THREE.MeshBasicMaterial({ map: catClubPanoTex, side: THREE.BackSide, fog: false })
+          );
+          clubDome.position.set(0, 28, -35);
+          clubDome.name = 'animClubDome';
+          envGroup.add(clubDome);
+
+          const clubCeiling = new THREE.Mesh(
+            new THREE.CircleGeometry(160, 32),
+            new THREE.MeshBasicMaterial({ color: 0x09021a, side: THREE.BackSide, fog: false })
+          );
+          clubCeiling.rotation.x = -Math.PI / 2;
+          clubCeiling.position.set(0, 90, -35);
+          envGroup.add(clubCeiling);
+
+          const clubFloor = new THREE.Mesh(
+            new THREE.PlaneGeometry(300, 300),
+            new THREE.MeshStandardMaterial({ color: 0x0b031f, roughness: 0.25, metalness: 0.78 })
+          );
+          clubFloor.rotation.x = -Math.PI / 2;
+          clubFloor.position.set(0, -4.2, -90);
+          envGroup.add(clubFloor);
         } else {
           // MANUFACTURING PLANT: Full Enclosed High-Bay Industrial Factory Interior!
           const wallMat = new THREE.MeshStandardMaterial({ map: factoryWallTex, roughness: 0.72, metalness: 0.22 });
@@ -1824,9 +3002,480 @@
         }
       }
 
+      // Shared Industrial Equipment Materials (for crisp PBR detail & 60fps performance)
+      const matValveRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.34, metalness: 0.35 });
+      const matMotorBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38, metalness: 0.45 });
+      const matMachineTeal = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.4, metalness: 0.35 });
+      const matMachineWhite = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.36, metalness: 0.18 });
+      const matMachineSlate = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.42 });
+      const matRackOrange = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42, metalness: 0.25 });
+      const matRackBlue = new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.46, metalness: 0.35 });
+      const matCardboard = new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.85, metalness: 0.02 });
+      const matToteBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45, metalness: 0.08 });
+      const matConcrete = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92, metalness: 0.04 });
+      const matGlassDark = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12, metalness: 0.65, transparent: true, opacity: 0.78 });
+      const matRobotOrange = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.32 });
+      const matGreenLed = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      const matRedBeacon = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const matCyanScreen = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const matSteamSoft = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.32 });
+      const matCopperPipe = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.35, metalness: 0.72 });
+
+      // Reusable Refinery 3D Equipment Assemblies (6 Distinct Units)
+      function buildRefineryUnit(type, side) {
+        const u = new THREE.Group();
+        const dir = side; // -1 = left, +1 = right
+
+        if (type === 0) {
+          // UNIT 0: Shell-and-Tube Heat Exchanger Skid + Flanged Piping + Red Handwheels + Gooseneck Light
+          const plat = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.28, 6.4), matDarkSteel);
+          plat.position.set(0, -0.35, 0);
+          const legGeo = new THREE.BoxGeometry(0.28, 4.2, 0.28);
+          [[-3.0, -2.8], [3.0, -2.8], [-3.0, 2.8], [3.0, 2.8]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(legGeo, matDarkSteel);
+            leg.position.set(lx, -2.4, lz);
+            u.add(leg);
+          });
+
+          // Twin Stacked Heat Exchanger Shells on Concrete Saddles
+          const saddleL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.4, 2.2), matConcrete);
+          saddleL.position.set(-1.5, 0.45, 0);
+          const saddleR = saddleL.clone();
+          saddleR.position.x = 1.5;
+          u.add(plat, saddleL, saddleR);
+
+          const shell = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.22, 4.8, 20), matTank);
+          shell.rotation.z = Math.PI / 2;
+          shell.position.set(0, 1.75, 0);
+          const capA = new THREE.Mesh(new THREE.SphereGeometry(1.22, 16, 12), matPipe);
+          capA.position.set(-2.4, 1.75, 0);
+          const capB = capA.clone();
+          capB.position.x = 2.4;
+          const flangeA = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.38, 0.22, 20), matRustPipe);
+          flangeA.rotation.z = Math.PI / 2;
+          flangeA.position.set(-2.2, 1.75, 0);
+          const flangeB = flangeA.clone();
+          flangeB.position.x = 2.2;
+          u.add(shell, capA, capB, flangeA, flangeB);
+
+          // Upper secondary pre-heater drum + vertical connecting nozzles
+          const topDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 3.8, 16), matPipe);
+          topDrum.rotation.z = Math.PI / 2;
+          topDrum.position.set(0, 3.85, 0);
+          const noz1 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.1, 10), matRustPipe);
+          noz1.position.set(-1.1, 2.95, 0);
+          const noz2 = noz1.clone();
+          noz2.position.x = 1.1;
+          u.add(topDrum, noz1, noz2);
+
+          // Red Valve Handwheel + Pressure Gauge Dial facing catwalk
+          const valveStem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.75, 8), matPipe);
+          valveStem.rotation.z = Math.PI / 2;
+          valveStem.position.set(-dir * 2.75, 1.75, 0.8);
+          const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.065, 8, 16), matValveRed);
+          wheel.rotation.y = Math.PI / 2;
+          wheel.position.set(-dir * 3.1, 1.75, 0.8);
+          const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 14), matMachineWhite);
+          gauge.rotation.z = Math.PI / 2;
+          gauge.position.set(-dir * 2.55, 2.65, -0.7);
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), matWarmLight);
+          lamp.position.set(-dir * 2.8, 4.4, 1.8);
+          const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 8), matDarkSteel);
+          lampPost.position.set(-dir * 2.8, 2.0, 1.8);
+          u.add(valveStem, wheel, gauge, lamp, lampPost);
+        } else if (type === 1) {
+          // UNIT 1: Multi-Tier Fractionation / Distillation Column with Platforms, Ladder & Downcomer Pipe
+          const skirt = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.35, 3.8, 18), matConcrete);
+          skirt.position.y = -2.6;
+          const colLower = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.95, 9.5, 20), matTank);
+          colLower.position.y = 3.9;
+          const colUpper = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.78, 8.5, 20), matPipe);
+          colUpper.position.y = 12.6;
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(1.48, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), matTank);
+          dome.position.y = 16.85;
+          u.add(skirt, colLower, colUpper, dome);
+
+          // Maintenance Catwalk Rings + Yellow Handrails at 3 Elevations
+          [4.2, 9.4, 14.5].forEach((py, pi) => {
+            const rad = pi === 0 ? 2.45 : (pi === 1 ? 2.25 : 2.0);
+            const deckRing = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.16, 20), matDarkSteel);
+            deckRing.position.y = py;
+            const railTop = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.055, 6, 22), matYellowRail);
+            railTop.rotation.x = Math.PI / 2;
+            railTop.position.y = py + 1.05;
+            const railMid = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.04, 6, 22), matYellowRail);
+            railMid.rotation.x = Math.PI / 2;
+            railMid.position.y = py + 0.55;
+            u.add(deckRing, railTop, railMid);
+          });
+
+          // External Vertical Vapor Downcomer Pipe + Flanges
+          const downPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 16.2, 12), matRustPipe);
+          downPipe.position.set(-dir * 2.15, 8.4, 0.6);
+          const topElbow = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 2.2, 12), matRustPipe);
+          topElbow.rotation.z = Math.PI / 2;
+          topElbow.position.set(-dir * 1.15, 16.3, 0.6);
+          // Caged Ladder Strip
+          const ladder = new THREE.Mesh(new THREE.BoxGeometry(0.45, 16.5, 0.18), matYellowRail);
+          ladder.position.set(-dir * 1.98, 7.6, -0.75);
+          // Aviation Warning Beacon
+          const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), matRedBeacon);
+          beacon.position.y = 18.6;
+          beacon.name = 'animBeacon';
+          u.add(downPipe, topElbow, ladder, beacon);
+        } else if (type === 2) {
+          // UNIT 2: Spherical Horton Pressure Vessel (LPG Sphere) on 6 Tubular Steel Legs
+          const sphere = new THREE.Mesh(new THREE.SphereGeometry(3.45, 22, 16), matMachineWhite);
+          sphere.position.y = 3.2;
+          const eqRing = new THREE.Mesh(new THREE.TorusGeometry(3.52, 0.08, 8, 24), matYellowRail);
+          eqRing.rotation.x = Math.PI / 2;
+          eqRing.position.y = 3.2;
+          const topPlat = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.14, 16), matDarkSteel);
+          topPlat.position.y = 6.75;
+          const topRail = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.05, 6, 16), matYellowRail);
+          topRail.rotation.x = Math.PI / 2;
+          topRail.position.y = 7.6;
+          const reliefStack = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 2.4, 10), matPipe);
+          reliefStack.position.set(0.4, 7.9, 0);
+          u.add(sphere, eqRing, topPlat, topRail, reliefStack);
+
+          // 6 Angled Steel Support Legs + Concrete Footings
+          for (let k = 0; k < 6; k++) {
+            const ang = (k / 6) * Math.PI * 2;
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 7.8, 10), matDarkSteel);
+            leg.position.set(Math.cos(ang) * 3.15, -0.7, Math.sin(ang) * 3.15);
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.85), matConcrete);
+            foot.position.set(Math.cos(ang) * 3.15, -4.3, Math.sin(ang) * 3.15);
+            u.add(leg, foot);
+          }
+          // Bottom manifold drain pipe
+          const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 3.8, 10), matRustPipe);
+          drain.position.set(0, -1.8, 0);
+          u.add(drain);
+        } else if (type === 3) {
+          // UNIT 3: Centrifugal Pump Skid, Valve Manifold & Local PLC Control Cabinet
+          const pad = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.65, 6.8), matConcrete);
+          pad.position.set(0, -3.9, 0);
+          const riserDeck = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.24, 6.2), matDarkSteel);
+          riserDeck.position.set(0, -0.45, 0);
+          u.add(pad, riserDeck);
+
+          // Twin Blue Industrial Electric Drive Motors + Centrifugal Volute Pumps
+          [-1.6, 1.6].forEach((pz) => {
+            const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.9, 16), matMotorBlue);
+            motor.rotation.z = Math.PI / 2;
+            motor.position.set(dir * 0.8, 0.45, pz);
+            const coupling = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.7, 10), matYellowRail);
+            coupling.rotation.z = Math.PI / 2;
+            coupling.position.set(-dir * 0.45, 0.45, pz);
+            const volute = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.55, 16), matMachineSlate);
+            volute.rotation.z = Math.PI / 2;
+            volute.position.set(-dir * 1.1, 0.45, pz);
+            const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.6, 10), matPipe);
+            riser.position.set(-dir * 1.1, 2.75, pz);
+            const valve = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 14), matValveRed);
+            valve.position.set(-dir * 1.1, 2.1, pz + 0.35);
+            u.add(motor, coupling, volute, riser, valve);
+          });
+
+          // Overhead Pipe Header spanning the Pump Skid
+          const header = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 6.2, 12), matRustPipe);
+          header.rotation.x = Math.PI / 2;
+          header.position.set(-dir * 1.1, 5.05, 0);
+          // Local PLC Control Cabinet with Glowing Status Screen
+          const plc = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.2, 1.35), matMachineWhite);
+          plc.position.set(-dir * 2.2, 0.8, 0);
+          const plcScr = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.52), matCyanScreen);
+          plcScr.rotation.y = dir < 0 ? Math.PI / 2 : -Math.PI / 2;
+          plcScr.position.set(-dir * 2.69, 1.35, 0);
+          const plcLed = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), matGreenLed);
+          plcLed.position.set(-dir * 2.68, 1.85, 0.35);
+          u.add(header, plc, plcScr, plcLed);
+        } else if (type === 4) {
+          // UNIT 4: Elevated Fin-Fan Air Cooler Bank with Live Spinning Cooling Fans!
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.9, 7.6), matMachineSlate);
+          frame.position.set(0, 3.3, 0);
+          [[-2.8, -3.4], [2.8, -3.4], [-2.8, 3.4], [2.8, 3.4]].forEach(([lx, lz]) => {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 7.8, 0.32), matDarkSteel);
+            col.position.set(lx, -0.6, lz);
+            u.add(col);
+          });
+          // Header pipe manifold at front of fin-fan
+          const hdr = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 7.6, 12), matPipe);
+          hdr.rotation.x = Math.PI / 2;
+          hdr.position.set(-dir * 3.2, 3.4, 0);
+          u.add(frame, hdr);
+
+          // Dual Circular Fan Shrouds + Spinning Multi-Blade Fans
+          [-1.85, 1.85].forEach((fz) => {
+            const shroud = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.65, 0.85, 18, 1, true), matPipe);
+            shroud.position.set(0, 4.15, fz);
+            const fanGrp = new THREE.Group();
+            fanGrp.position.set(0, 4.1, fz);
+            fanGrp.name = 'animFan';
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.26, 10), matDarkSteel);
+            fanGrp.add(hub);
+            for (let b = 0; b < 4; b++) {
+              const blade = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.06, 0.36), matYellowRail);
+              blade.rotation.y = (b / 4) * Math.PI;
+              blade.rotation.x = 0.24;
+              fanGrp.add(blade);
+            }
+            u.add(shroud, fanGrp);
+          });
+        } else {
+          // UNIT 5: Large Riveted Storage Tank with Conical Roof, Perimeter Rail & External Spiral Stairway
+          const bund = new THREE.Mesh(new THREE.CylinderGeometry(4.45, 4.55, 0.9, 20), matConcrete);
+          bund.position.y = -4.05;
+          const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 8.2, 22), matTank);
+          tank.position.y = 0.1;
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(3.75, 1.35, 22), matPipe);
+          roof.position.y = 4.88;
+          const roofRail = new THREE.Mesh(new THREE.TorusGeometry(3.55, 0.065, 6, 22), matYellowRail);
+          roofRail.rotation.x = Math.PI / 2;
+          roofRail.position.y = 4.75;
+          const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.9, 10), matDarkSteel);
+          vent.position.set(0, 5.65, 0);
+          u.add(bund, tank, roof, roofRail, vent);
+
+          // External Stepped Spiral Stairway wrapping around the tank shell
+          for (let st = 0; st < 12; st++) {
+            const ang = (dir < 0 ? 0.2 : Math.PI - 0.2) + st * 0.18 * (dir < 0 ? 1 : -1);
+            const step = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 0.42), matYellowRail);
+            step.position.set(Math.cos(ang) * 3.92, -3.2 + st * 0.62, Math.sin(ang) * 3.92);
+            step.rotation.y = -ang;
+            u.add(step);
+          }
+          // Work Lamp
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), matWarmLight);
+          lamp.position.set(-dir * 3.8, 4.1, 0);
+          u.add(lamp);
+        }
+
+        return u;
+      }
+
+      // Reusable Manufacturing Plant 3D Equipment Assemblies (6 Distinct High-Bay Units)
+      function buildFactoryUnit(type, side) {
+        const u = new THREE.Group();
+        const dir = side; // -1 = left, +1 = right
+
+        if (type === 0) {
+          // UNIT 0: Enclosed 5-Axis CNC Machining Center + Illuminated Window + Stack Light + Chip Conveyor
+          const body = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.8, 5.4), matMachineWhite);
+          body.position.set(0, -1.5, 0);
+          const baseSkirt = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.9, 5.6), matMachineSlate);
+          baseSkirt.position.set(0, -2.95, 0);
+          const accentBand = new THREE.Mesh(new THREE.BoxGeometry(4.48, 0.35, 5.48), matMotorBlue);
+          accentBand.position.set(0, 0.2, 0);
+          // Safety-glass sliding door facing catwalk
+          const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.0, 2.6), matDarkSteel);
+          winFrame.position.set(-dir * 2.22, -1.05, 0);
+          const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.75, 2.35), matGlassDark);
+          winGlass.position.set(-dir * 2.24, -1.05, 0);
+          const interiorGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.5), matWarmLight);
+          interiorGlow.rotation.y = dir < 0 ? Math.PI / 2 : -Math.PI / 2;
+          interiorGlow.position.set(-dir * 2.12, -1.05, 0);
+          // Operator HMI Pendant Arm
+          const hmi = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.15, 0.95), matMachineSlate);
+          hmi.position.set(-dir * 2.45, -1.1, 2.0);
+          const hmiScr = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.65), matCyanScreen);
+          hmiScr.rotation.y = dir < 0 ? Math.PI / 2 : -Math.PI / 2;
+          hmiScr.position.set(-dir * 2.62, -1.0, 2.0);
+          // 3-Color Andon Stack Light on Roof
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.85, 8), matDarkSteel);
+          pole.position.set(-dir * 1.6, 0.8, 1.8);
+          const stackGreen = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.24, 10), matGreenLed);
+          stackGreen.position.set(-dir * 1.6, 1.32, 1.8);
+          const stackAmber = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 10), matAmberGlow);
+          stackAmber.position.set(-dir * 1.6, 1.56, 1.8);
+          // Side swarf chip conveyor
+          const chipConv = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.65, 1.2), matMachineSlate);
+          chipConv.position.set(dir * 2.6, -2.5, 1.8);
+          chipConv.rotation.z = dir * 0.35;
+          u.add(body, baseSkirt, accentBand, winFrame, winGlass, interiorGlow, hmi, hmiScr, pole, stackGreen, stackAmber, chipConv);
+        } else if (type === 1) {
+          // UNIT 1: Articulated 6-Axis Industrial Robot Welding Cell with Safety Cage!
+          const floorPad = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.22, 6.2), matMachineSlate);
+          floorPad.position.set(0, -3.28, 0);
+          // Yellow Perimeter Safety Guard Posts & Rail facing catwalk
+          [-2.6, 0, 2.6].forEach((fz) => {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.14), matYellowRail);
+            post.position.set(-dir * 2.6, -2.1, fz);
+            u.add(post);
+          });
+          const fenceTop = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 5.4), matYellowRail);
+          fenceTop.position.set(-dir * 2.6, -1.0, 0);
+          const fenceMid = fenceTop.clone();
+          fenceMid.position.y = -2.1;
+          // Robot Pedestal & Live Articulated Arm
+          const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.85, 1.35, 14), matDarkSteel);
+          ped.position.set(dir * 0.6, -2.55, 0);
+          const robotGrp = new THREE.Group();
+          robotGrp.position.set(dir * 0.6, -1.85, 0);
+          robotGrp.name = 'animRobot';
+          const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.72, 14), matRobotOrange);
+          turret.position.y = 0.36;
+          const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.15, 0.45), matRobotOrange);
+          lowerArm.position.set(-dir * 0.45, 1.45, 0);
+          lowerArm.rotation.z = dir * 0.38;
+          const elbowJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.62, 12), matDarkSteel);
+          elbowJoint.rotation.x = Math.PI / 2;
+          elbowJoint.position.set(-dir * 0.85, 2.35, 0);
+          const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 1.85, 12), matRobotOrange);
+          upperArm.rotation.z = dir * 1.25;
+          upperArm.position.set(-dir * 1.55, 2.1, 0);
+          const weldTorch = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 10), matChrome);
+          weldTorch.rotation.z = Math.PI;
+          weldTorch.position.set(-dir * 2.25, 1.65, 0);
+          robotGrp.add(turret, lowerArm, elbowJoint, upperArm, weldTorch);
+          // Workpiece Fixture Table
+          const table = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, 2.4), matDarkSteel);
+          table.position.set(-dir * 1.2, -2.5, 0);
+          const workPart = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.8), matPipe);
+          workPart.position.set(-dir * 1.2, -1.65, 0);
+          u.add(floorPad, fenceTop, fenceMid, ped, robotGrp, table, workPart);
+        } else if (type === 2) {
+          // UNIT 2: Automated Belt Conveyor & Limble Vision Inspection Arch
+          const convFrame = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.35, 9.6), matPipe);
+          convFrame.position.set(0, -1.65, 0);
+          const belt = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.1, 9.5), matDarkSteel);
+          belt.position.set(0, -1.44, 0);
+          [-3.8, -1.2, 1.4, 3.8].forEach((lz) => {
+            const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.75, 0.16), matMachineSlate);
+            legL.position.set(-0.88, -2.55, lz);
+            const legR = legL.clone();
+            legR.position.x = 0.88;
+            u.add(legL, legR);
+          });
+          // Overhead Vision Inspection Scanner Arch
+          const archL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.2, 0.45), matMachineSlate);
+          archL.position.set(-1.12, -0.5, 0);
+          const archR = archL.clone();
+          archR.position.x = 1.12;
+          const archTop = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.38, 0.55), matMachineSlate);
+          archTop.position.set(0, 0.65, 0);
+          const sensorBar = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 0.22), matLimbleGlow);
+          sensorBar.position.set(0, 0.42, 0);
+          u.add(convFrame, belt, archL, archR, archTop, sensorBar);
+
+          // Shipping Cartons & Blue Industrial Totes riding on Conveyor
+          [-3.4, -1.3, 1.4, 3.5].forEach((cz, ci) => {
+            const box = new THREE.Mesh(
+              new THREE.BoxGeometry(1.05, ci % 2 === 0 ? 0.72 : 0.58, 1.15),
+              ci % 2 === 0 ? matCardboard : matToteBlue
+            );
+            box.position.set(0, -1.04, cz);
+            u.add(box);
+          });
+        } else if (type === 3) {
+          // UNIT 3: Heavy Hydraulic Stamping Press with Reciprocating Ram + Sheet Metal Coil Feeder
+          const base = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.4, 4.4), matMachineTeal);
+          base.position.set(0, -2.7, 0);
+          const crown = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.5, 4.6), matMachineTeal);
+          crown.position.set(0, 1.25, 0);
+          // 4 Heavy Chrome Guide Columns
+          [[-1.5, -1.7], [1.5, -1.7], [-1.5, 1.7], [1.5, 1.7]].forEach(([cx, cz]) => {
+            const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.0, 12), matChrome);
+            rod.position.set(cx, -0.7, cz);
+            u.add(rod);
+          });
+          // Live Reciprocating Press Ram
+          const ram = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.85, 3.1), matMachineSlate);
+          ram.position.set(0, -0.35, 0);
+          ram.name = 'animPress';
+          // Yellow Safety Light Curtain Pillars facing catwalk
+          [-1.85, 1.85].forEach((lz) => {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.6, 0.18), matYellowRail);
+            pillar.position.set(-dir * 2.05, -0.8, lz);
+            u.add(pillar);
+          });
+          // Steel Sheet-Metal Decoiler Spool beside Press
+          const coilStand = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.8, 1.6), matDarkSteel);
+          coilStand.position.set(0, -2.4, 3.5);
+          const coilRoll = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 1.2, 18), matPipe);
+          coilRoll.rotation.z = Math.PI / 2;
+          coilRoll.position.set(0, -1.25, 3.5);
+          u.add(base, crown, ram, coilStand, coilRoll);
+        } else if (type === 4) {
+          // UNIT 4: Open-Frame 3-Tier Selective Pallet Racking + Electric Forklift in Side Aisle!
+          const rackX = dir * 1.4;
+          // Blue Slotted Upright Steel Frames (Open, realistic warehouse racking!)
+          [-3.2, 0, 3.2].forEach((rz) => {
+            [-1.1, 1.1].forEach((rx) => {
+              const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 7.8, 0.18), matRackBlue);
+              post.position.set(rackX + rx, 0.5, rz);
+              u.add(post);
+            });
+          });
+          // Orange Horizontal Load Beams + Varied Pallets & Cartons on 3 Tiers
+          [-1.1, 1.4, 3.7].forEach((ty, ti) => {
+            [-1.1, 1.1].forEach((rx) => {
+              const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 6.6), matRackOrange);
+              beam.position.set(rackX + rx, ty, 0);
+              u.add(beam);
+            });
+            [-1.6, 1.6].forEach((pz, pi) => {
+              const woodPal = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 2.4), matRustPipe);
+              woodPal.position.set(rackX, ty + 0.18, pz);
+              const cargo = new THREE.Mesh(
+                new THREE.BoxGeometry(1.85, 1.45, 2.15),
+                (ti + pi) % 2 === 0 ? matCardboard : matToteBlue
+              );
+              cargo.position.set(rackX, ty + 1.0, pz);
+              u.add(woodPal, cargo);
+            });
+          });
+
+          // Parked Yellow Counterbalance Forklift in Front of Racking
+          const fk = new THREE.Group();
+          fk.position.set(-dir * 1.85, -3.35, 0.4);
+          fk.rotation.y = dir < 0 ? 0.35 : -0.35;
+          const fkBody = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 2.2), matYellowRail);
+          fkBody.position.y = 0.72;
+          const fkRoof = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.12, 1.55), matDarkSteel);
+          fkRoof.position.set(0, 2.25, -0.1);
+          [[-0.62, -0.75], [0.62, -0.75], [-0.62, 0.55], [0.62, 0.55]].forEach(([px, pz]) => {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.15, 0.1), matDarkSteel);
+            p.position.set(px, 1.68, pz);
+            fk.add(p);
+          });
+          const fkMast = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.8, 0.22), matDarkSteel);
+          fkMast.position.set(0, 1.55, 1.25);
+          const fkBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), matAmberGlow);
+          fkBeacon.position.set(0, 2.42, -0.2);
+          fk.add(fkBody, fkRoof, fkMast, fkBeacon);
+          u.add(fk);
+        } else {
+          // UNIT 5: Rotary Air Compressor Utility Skid + Compressed-Air Receiver Tank + Electrical Switchgear
+          const comp = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.4, 3.2), matMotorBlue);
+          comp.position.set(0, -2.2, -1.6);
+          const compVent = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.4, 2.2), matDarkSteel);
+          compVent.position.set(-dir * 1.42, -2.1, -1.6);
+          // Vertical Blue Air Receiver Tank with Dome Heads
+          const airTank = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 3.8, 18), matMotorBlue);
+          airTank.position.set(0, -1.2, 1.6);
+          const airDome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 10), matMotorBlue);
+          airDome.position.set(0, 0.7, 1.6);
+          const airPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 4.2, 10), matYellowRail);
+          airPipe.position.set(0, 3.2, 1.6);
+          // Gray NEMA Electrical Switchgear Cabinets
+          const mcc = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.1, 4.2), matMachineSlate);
+          mcc.position.set(dir * 2.8, -1.85, 0);
+          const warnSign = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.55), matYellowRail);
+          warnSign.position.set(dir * 1.98, -1.2, -0.8);
+          const greenLed = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), matGreenLed);
+          greenLed.position.set(dir * 1.98, -0.7, 0.6);
+          u.add(comp, compVent, airTank, airDome, airPipe, mcc, warnSign, greenLed);
+        }
+
+        return u;
+      }
+
       function createRackSegment(facilityId, idx) {
         const g = new THREE.Group();
 
+        // Catwalk Yellow Handrail Posts
         for (let pz = -5; pz <= 5; pz += 5) {
           [-3.82, 3.82].forEach((px) => {
             const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.25, 6), matYellowRail);
@@ -1835,6 +3484,7 @@
           });
         }
 
+        // Steel Pipe-Rack / Gantry Portal Frame Columns + Gusset Braces + Hazard Crossbeam
         const colL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 11.5, 0.42), matDarkSteel);
         colL.position.set(-4.35, 1.3, 0);
         const colR = colL.clone();
@@ -1856,105 +3506,270 @@
         g.add(crossBeam, lightTube);
 
         if (facilityId === 'refinery') {
+          // Overhead Pipe Flange Rings & Cross-Over Manifold Details
           if (idx % 2 === 0) {
-            // Near-left horizontal heat exchanger
-            const plat = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.25, 6.2), matDarkSteel);
-            plat.position.set(-8.6, -0.35, -3);
-            const vessel = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 4.6, 16), matTank);
-            vessel.rotation.z = Math.PI / 2;
-            vessel.position.set(-8.4, 1.35, -3);
-            const capL = new THREE.Mesh(new THREE.SphereGeometry(1.35, 14, 10), matPipe);
-            capL.position.set(-6.1, 1.35, -3);
-            const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 8, 14), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
-            wheel.position.set(-5.8, 1.35, -1.7);
-            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), matWarmLight);
-            lamp.position.set(-5.6, 3.6, -2.5);
-            g.add(plat, vessel, capL, wheel, lamp);
+            [-3.2, -1.3, 0.9, 3.05].forEach((px) => {
+              const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.16, 12), matRustPipe);
+              fl.rotation.x = Math.PI / 2;
+              fl.position.set(px, 6.48, 0);
+              g.add(fl);
+            });
+          }
 
-            // Mid-distance refinery tank farm & pipe bridge behind left equipment!
-            const farTankL = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 10, 16), matTank);
-            farTankL.position.set(-24, 0.5, -4);
-            const farPipeBridge = new THREE.Mesh(new THREE.BoxGeometry(16, 0.7, 1.1), matDarkSteel);
-            farPipeBridge.position.set(-16, 6.5, -2);
-            g.add(farTankL, farPipeBridge);
+          // Foreground Track-Side Refinery Units (6 diverse units, asymmetric L/R!)
+          const leftType = idx % 6;
+          const rightType = (idx + 3) % 6;
+          const leftUnit = buildRefineryUnit(leftType, -1);
+          leftUnit.position.set(-9.8, 0, -2.5);
+          const rightUnit = buildRefineryUnit(rightType, 1);
+          rightUnit.position.set(9.8, 0, -3.5);
+          g.add(leftUnit, rightUnit);
+
+          // Mid-Distance Refinery Yard Depth Layer (Cooling Towers, Hydrocrackers, Pipe Bridges, Steam Plumes)
+          if (idx % 3 === 0) {
+            // Far-left Hyperbolic Cooling Tower with Steam Plume
+            const coolTower = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 6.2, 16, 18), matConcrete);
+            coolTower.position.set(-28, 3.5, -4);
+            const steam = new THREE.Mesh(new THREE.SphereGeometry(4.4, 12, 10), matSteamSoft);
+            steam.position.set(-28, 13.8, -4);
+            steam.scale.set(1.15, 0.85, 1.15);
+            steam.name = 'animSteam';
+            g.add(coolTower, steam);
+          } else if (idx % 3 === 1) {
+            // Far-left Elevated Pipe Bridge + Twin Tank Farm
+            const bridge = new THREE.Mesh(new THREE.BoxGeometry(18, 0.85, 1.4), matDarkSteel);
+            bridge.position.set(-20, 7.2, -2);
+            const farTank = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 10.5, 16), matTank);
+            farTank.position.set(-28, 0.8, -5);
+            g.add(bridge, farTank);
           } else {
-            const col = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 19, 16), matTank);
-            col.position.set(-10.5, 5.0, -2);
-            const dome = new THREE.Mesh(new THREE.SphereGeometry(1.75, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), matPipe);
-            dome.position.set(-10.5, 14.5, -2);
-            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.08, 6, 18), matYellowRail);
-            ring1.rotation.x = Math.PI / 2;
-            ring1.position.set(-10.5, 5.5, -2);
-            const ring2 = ring1.clone();
-            ring2.position.y = 11.5;
-            const light = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), matAmberGlow);
-            light.position.set(-8.6, 7.2, -1);
-            g.add(col, dome, ring1, ring2, light);
-
-            // Mid-distance cracking column on far left
-            const farCol = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 24, 14), matDarkSteel);
-            farCol.position.set(-27, 7.5, -5);
-            g.add(farCol);
+            // Far-left Tall Hydrocracker Tower with Aviation Beacon
+            const cracker = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.5, 26, 14), matDarkSteel);
+            cracker.position.set(-27, 8.5, -5);
+            const crLight = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), matRedBeacon);
+            crLight.position.set(-27, 22.0, -5);
+            crLight.name = 'animBeacon';
+            g.add(cracker, crLight);
           }
 
           if (idx % 2 === 0) {
-            const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 7.6, 18), matTank);
-            tank.position.set(10.4, -0.5, -4);
-            const roof = new THREE.Mesh(new THREE.ConeGeometry(3.55, 1.1, 18), matPipe);
-            roof.position.set(10.4, 3.85, -4);
-            const rail = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.06, 6, 20), matYellowRail);
-            rail.rotation.x = Math.PI / 2;
-            rail.position.set(10.4, 3.65, -4);
-            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), matWarmLight);
-            lamp.position.set(6.8, 3.2, -3.5);
-            g.add(tank, roof, rail, lamp);
-
-            // Mid-distance spherical pressure tank behind right equipment!
-            const sphereTank = new THREE.Mesh(new THREE.SphereGeometry(4.4, 16, 12), matTank);
-            sphereTank.position.set(25, 1.8, -5);
-            g.add(sphereTank);
+            const farSphere = new THREE.Mesh(new THREE.SphereGeometry(4.6, 16, 12), matTank);
+            farSphere.position.set(27, 1.8, -5);
+            const farStack = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 22, 12), matMachineSlate);
+            farStack.position.set(22, 6.5, -1);
+            g.add(farSphere, farStack);
           } else {
-            const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.65, 18, 14), matTank);
-            tower.position.set(11.5, 4.5, -3);
-            const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.08, 6, 16), matYellowRail);
-            ring.rotation.x = Math.PI / 2;
-            ring.position.set(11.5, 8.8, -3);
-            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), matAmberGlow);
-            lamp.position.set(9.7, 9.2, -2);
-            g.add(tower, ring, lamp);
-
-            const farTankR = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 12, 14), matDarkSteel);
-            farTankR.position.set(26, 1.5, -4);
-            g.add(farTankR);
+            const farTankR = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 11.5, 16), matDarkSteel);
+            farTankR.position.set(27, 1.2, -4);
+            const bridgeR = new THREE.Mesh(new THREE.BoxGeometry(16, 0.75, 1.2), matDarkSteel);
+            bridgeR.position.set(19, 6.8, -2);
+            g.add(farTankR, bridgeR);
           }
-        } else {
-          // MANUFACTURING PLANT: Overhead Roof Trusses + High-Bay Lights + Flanking CNC/Robots + Pallet Racks!
-          const roofTruss = new THREE.Mesh(new THREE.BoxGeometry(42, 0.6, 0.5), matDarkSteel);
-          roofTruss.position.set(0, 14.5, 0);
-          g.add(roofTruss);
-
-          [-11, 0, 11].forEach((lx) => {
-            const bayLight = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 0.6), matWarmLight);
-            bayLight.position.set(lx, 14.1, 0);
-            g.add(bayLight);
+        } else if (facilityId === 'catmode') {
+          // CAT MODE: Overhead Multi-Band Rainbow Neon Arch + Spinning Disco Ball + Sweeping Volumetric Lasers + Club Props!
+          const rainbowCols = [0xff2a85, 0xff7b00, 0xffe600, 0xbaff42, 0x00f5d4, 0xa855f7];
+          rainbowCols.forEach((hex, ri) => {
+            const arch = new THREE.Mesh(
+              new THREE.TorusGeometry(5.6 + ri * 0.26, 0.11, 8, 28, Math.PI),
+              new THREE.MeshBasicMaterial({ color: hex })
+            );
+            arch.position.set(0, 2.2, 0);
+            g.add(arch);
           });
 
-          [-9.4, 9.4].forEach((mx, sideIdx) => {
-            const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 5.2), matTank);
-            base.position.set(mx, -1.5, -3);
-            const screen = new THREE.Mesh(
-              new THREE.BoxGeometry(0.18, 1.1, 1.8),
-              new THREE.MeshBasicMaterial({ color: (idx + sideIdx) % 2 === 0 ? 0x3898ec : 0xbaff42 })
+          // Faceted Spinning Mirror Disco Ball hanging under every other rainbow arch
+          if (idx % 2 === 0) {
+            const discoWire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), matChrome);
+            discoWire.position.set(0, 7.6, 0);
+            const discoBall = new THREE.Mesh(
+              new THREE.IcosahedronGeometry(1.15, 1),
+              new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                emissive: 0x38bdf8,
+                emissiveIntensity: 0.35,
+                roughness: 0.08,
+                metalness: 0.95,
+                flatShading: true
+              })
             );
-            screen.position.set(mx + (mx < 0 ? 2.15 : -2.15), -0.9, -2.5);
-            g.add(base, screen);
+            discoBall.position.set(0, 6.65, 0);
+            discoBall.name = 'animDisco';
+            g.add(discoWire, discoBall);
+          }
 
-            // Tall pallet rack bay behind CNC machine against warehouse wall
-            const rack = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.6, 6.2), matDarkSteel);
-            rack.position.set(mx + (mx < 0 ? -7.2 : 7.2), 0.5, -3);
-            const pallet = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 4.4), matRustPipe);
-            pallet.position.set(mx + (mx < 0 ? -7.2 : 7.2), 1.6, -3);
-            g.add(rack, pallet);
+          // Sweeping Volumetric Club Laser Beams (Additive Blending!)
+          [-4.2, 4.2].forEach((lx, li) => {
+            const laserCol = rainbowCols[(idx + li * 3) % rainbowCols.length];
+            const laserMat = new THREE.MeshBasicMaterial({
+              color: laserCol,
+              transparent: true,
+              opacity: 0.34,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              side: THREE.DoubleSide
+            });
+            const beam = new THREE.Mesh(new THREE.ConeGeometry(1.15, 22, 10, 1, true), laserMat);
+            beam.position.set(lx, 5.4, -1.5);
+            beam.rotation.z = (li === 0 ? -0.62 : 0.62);
+            beam.name = 'animLaser';
+            beam.userData.baseZ = beam.rotation.z;
+            beam.userData.phase = idx * 0.9 + li * 2.1;
+            g.add(beam);
+          });
+
+          // Track-Side Asymmetric Nightclub 3D Props (Subwoofer Stacks, Rainbow EQ Towers, Cat-Ear DJ Booths, Neon Crystals)
+          [-9.6, 9.6].forEach((cx, sideIdx) => {
+            const dir = cx < 0 ? -1 : 1;
+            const unitType = (idx + sideIdx * 2) % 4;
+            const cu = new THREE.Group();
+            cu.position.set(cx, 0, -2.5 - sideIdx);
+
+            if (unitType === 0) {
+              // Towering Concert Subwoofer Stack with Bass-Pumping Glowing Cones
+              const cab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 7.4, 4.4), matDarkSteel);
+              cab.position.y = -0.4;
+              cu.add(cab);
+              [-2.1, 0.0, 2.1].forEach((sy, si) => {
+                const rim = new THREE.Mesh(
+                  new THREE.TorusGeometry(0.95, 0.11, 8, 20),
+                  new THREE.MeshBasicMaterial({ color: rainbowCols[(idx + si * 2) % rainbowCols.length] })
+                );
+                rim.rotation.y = Math.PI / 2;
+                rim.position.set(-dir * 1.84, sy, 0);
+                const cone = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 10), matMachineSlate);
+                cone.scale.set(0.35, 1, 1);
+                cone.position.set(-dir * 1.76, sy, 0);
+                cone.name = 'animSub';
+                cu.add(rim, cone);
+              });
+            } else if (unitType === 1) {
+              // Giant 3-Column Rainbow Neon Equalizer Tower
+              [-1.4, 0, 1.4].forEach((ez, ei) => {
+                const colCol = rainbowCols[(idx + ei * 2) % rainbowCols.length];
+                const eqBar = new THREE.Mesh(
+                  new THREE.BoxGeometry(1.15, 7.2, 1.15),
+                  new THREE.MeshBasicMaterial({ color: colCol })
+                );
+                eqBar.position.set(0, -0.5, ez);
+                eqBar.name = 'animEqBar';
+                eqBar.userData.phase = idx * 0.7 + ei * 1.6;
+                cu.add(eqBar);
+              });
+            } else if (unitType === 2) {
+              // Neon Cat-Ear DJ Booth + Glowing Turntables + Rainbow Halo
+              const booth = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.2, 5.2), matMachineSlate);
+              booth.position.y = -2.4;
+              const frontPanel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.6, 4.6), matNeonPink);
+              frontPanel.position.set(-dir * 1.72, -2.4, 0);
+              const deck1 = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.16, 16), matNeonCyan);
+              deck1.position.set(0, -0.7, -1.25);
+              const deck2 = deck1.clone();
+              deck2.position.z = 1.25;
+              const halo = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.14, 8, 24), matLimbleGlow);
+              halo.rotation.y = Math.PI / 2;
+              halo.position.set(dir * 0.9, 1.8, 0);
+              halo.name = 'animDisco';
+              // Giant Neon Cat Ears crowning the DJ Booth!
+              [-1.45, 1.45].forEach((ez) => {
+                const ear = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.8, 4), matNeonCyan);
+                ear.position.set(dir * 0.9, 4.3, ez);
+                cu.add(ear);
+              });
+              cu.add(booth, frontPanel, deck1, deck2, halo);
+            } else {
+              // Floating Spinning Psychedelic Neon Crystal & Orbiting Rainbow Rings
+              const crystal = new THREE.Mesh(
+                new THREE.OctahedronGeometry(2.1, 0),
+                new THREE.MeshStandardMaterial({
+                  color: rainbowCols[idx % rainbowCols.length],
+                  emissive: rainbowCols[(idx + 2) % rainbowCols.length],
+                  emissiveIntensity: 0.65,
+                  roughness: 0.12,
+                  metalness: 0.8,
+                  flatShading: true
+                })
+              );
+              crystal.position.y = 2.6;
+              crystal.name = 'animDisco';
+              const ringA = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.1, 8, 24), matNeonCyan);
+              ringA.position.y = 2.6;
+              ringA.rotation.x = 0.6;
+              ringA.name = 'animDisco';
+              cu.add(crystal, ringA);
+            }
+            g.add(cu);
+
+            // Far Background Floating Rainbow Rings for deep psychedelic horizon
+            const farRing = new THREE.Mesh(
+              new THREE.TorusGeometry(5.5, 0.25, 8, 24),
+              new THREE.MeshBasicMaterial({ color: rainbowCols[(idx + sideIdx * 3) % rainbowCols.length] })
+            );
+            farRing.position.set(dir * 26, 6.5 + (idx % 3) * 3.5, -5);
+            farRing.name = 'animDisco';
+            g.add(farRing);
+          });
+        } else {
+          // MANUFACTURING PLANT: Open-Web Steel Roof Trusses + Overhead Bridge Crane + 6 Diverse Floor Cells!
+          const topChord = new THREE.Mesh(new THREE.BoxGeometry(42, 0.35, 0.35), matDarkSteel);
+          topChord.position.set(0, 15.6, 0);
+          const botChord = new THREE.Mesh(new THREE.BoxGeometry(42, 0.32, 0.32), matDarkSteel);
+          botChord.position.set(0, 13.9, 0);
+          g.add(topChord, botChord);
+          for (let tx = -18; tx <= 18; tx += 4.5) {
+            const diag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.2, 0.16), matMachineSlate);
+            diag.position.set(tx, 14.75, 0);
+            diag.rotation.z = (Math.round(tx) % 2 === 0 ? 0.58 : -0.58);
+            g.add(diag);
+          }
+
+          // Suspended Aluminum High-Bay LED Light Fixtures
+          [-12.5, 0, 12.5].forEach((lx) => {
+            const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.95, 0.45, 12), matMachineSlate);
+            housing.position.set(lx, 13.55, 0);
+            const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.08, 12), matWarmLight);
+            lens.position.set(lx, 13.3, 0);
+            g.add(housing, lens);
+          });
+
+          // Yellow Overhead Double-Girder Bridge Crane spanning the High Bay every 4th segment
+          if (idx % 4 === 0) {
+            const girder1 = new THREE.Mesh(new THREE.BoxGeometry(38, 0.95, 0.55), matYellowRail);
+            girder1.position.set(0, 9.6, -0.8);
+            const girder2 = girder1.clone();
+            girder2.position.z = 0.8;
+            const trolley = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.75, 2.1), matMachineSlate);
+            trolley.position.set(idx % 8 === 0 ? -7.5 : 7.5, 10.1, 0);
+            const hoistHook = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.2, 0.35), matHazard);
+            hoistHook.position.set(trolley.position.x, 8.7, 0);
+            g.add(girder1, girder2, trolley, hoistHook);
+          }
+
+          // Painted Yellow Safety Aisle Stripes on Factory Concrete Floor
+          [-5.6, 5.6].forEach((sx) => {
+            const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.28, RACK_SPACING), matYellowRail);
+            stripe.rotation.x = -Math.PI / 2;
+            stripe.position.set(sx, -3.36, 0);
+            g.add(stripe);
+          });
+
+          // Diverse Asymmetric Factory Floor Production Cells (6 Distinct Units!)
+          const leftType = idx % 6;
+          const rightType = (idx + 2) % 6;
+          const leftCell = buildFactoryUnit(leftType, -1);
+          leftCell.position.set(-9.6, 0, -2.5);
+          const rightCell = buildFactoryUnit(rightType, 1);
+          rightCell.position.set(9.6, 0, -3.2);
+          g.add(leftCell, rightCell);
+
+          // Rear Perimeter Storage Racking along Left & Right Warehouse Walls
+          [-17.4, 17.4].forEach((wx) => {
+            const wallRack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 6.8, 5.8), matDarkSteel);
+            wallRack.position.set(wx, 0.0, -3);
+            const crate1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 2.2), matCardboard);
+            crate1.position.set(wx, -1.6, -4.2);
+            const crate2 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.4, 2.2), matToteBlue);
+            crate2.position.set(wx, 1.2, -1.8);
+            g.add(wallRack, crate1, crate2);
           });
         }
 
@@ -2112,8 +3927,10 @@
         state.facilityId = id;
         pickRefinery.classList.toggle('selected', id === 'refinery');
         pickPlant.classList.toggle('selected', id === 'plant');
+        pickCat.classList.toggle('selected', id === 'catmode');
         buildEnvironment(id);
         refreshBestLabels();
+        if (id !== 'catmode') sfx.stopCatMusic();
       }
 
       function resetRun() {
@@ -2162,6 +3979,8 @@
 
       function startGame() {
         sfx.init();
+        if (state.facilityId === 'catmode') sfx.startCatMusic();
+        else sfx.stopCatMusic();
         buildEnvironment(state.facilityId);
         resetRun();
         state.mode = 'PLAYING';
@@ -2177,12 +3996,14 @@
       function pauseGame() {
         if (state.mode !== 'PLAYING') return;
         state.mode = 'PAUSED';
+        sfx.stopCatMusic();
         pauseOverlay.classList.remove('hidden');
       }
 
       function resumeGame() {
         if (state.mode !== 'PAUSED') return;
         sfx.init();
+        if (state.facilityId === 'catmode') sfx.startCatMusic();
         state.mode = 'PLAYING';
         pauseOverlay.classList.add('hidden');
         state.lastTs = performance.now();
@@ -2191,6 +4012,7 @@
 
       function showMenu() {
         state.mode = 'MENU';
+        if (state.facilityId !== 'catmode') sfx.stopCatMusic();
         pauseOverlay.classList.add('hidden');
         gameOverOverlay.classList.add('hidden');
         startOverlay.classList.remove('hidden');
@@ -2203,6 +4025,7 @@
 
       function triggerGameOver(reason) {
         state.mode = 'GAMEOVER';
+        sfx.stopCatMusic();
         sfx.crash();
         flashStage('#ef4444');
         burstParticles(state.tech.x, state.tech.y + 1.2, 0, 0xef4444, 24, 7.5);
@@ -2332,119 +4155,140 @@
       }
 
       function animateTechnician(dt, stridePhase, isOnGround, isSliding, pmAnimTimer, lateralVel, vy, landSquash) {
-        let pY = 1.04, pRx = 0.15, pRy = 0, pRz = 0;
+        // Character faces -Z (away from camera).
+        // Right-hand rule around +X:
+        //   Downward limbs (0,-1,0): +rotation.x swings FORWARD (-Z), -rotation.x swings BACKWARD (+Z).
+        //   Human knees bend BACKWARD (+Z) -> knee.rotation.x is ALWAYS NEGATIVE (<= 0).
+        //   Human elbows bend FORWARD (-Z) -> elbow.rotation.x is ALWAYS POSITIVE (>= 0).
+        //   Upward torso (0,+1,0): -rotation.x leans FORWARD (-Z), +rotation.x leans BACKWARD (+Z).
+        let pY = 1.04, pRx = -0.14, pRy = 0, pRz = 0;
         let uRy = 0, uRx = 0, hRy = 0, hRx = 0;
-        let lHip = 0, lKnee = 0.1, lAnk = 0;
-        let rHip = 0, rKnee = 0.1, rAnk = 0;
-        let lSh = 0, lElb = -0.8, rSh = -0.4, rElb = -1.0;
+        let lHip = 0, lKnee = -0.15, lAnk = 0;
+        let rHip = 0, rKnee = -0.15, rAnk = 0;
+        let lSh = 0, lElb = 0.85, rSh = 0.42, rElb = 1.05;
 
         if (isSliding) {
-          // Low, sleek baseball-style power-slide / athletic duck
-          pY = 0.5;
-          pRx = -0.52;
+          // Low, sleek baseball-style power-slide leaning backward (+pRx) with lead leg forward (+lHip)
+          pY = 0.50;
+          pRx = 0.52;
           pRy = 0.24;
           pRz = -0.08;
           uRy = -0.14;
-          uRx = 0.28;
-          hRx = 0.22;
-          lHip = -1.32;
-          lKnee = 0.18;
-          lAnk = 0.35;
-          rHip = 0.42;
-          rKnee = 1.55;
-          rAnk = -0.25;
-          lSh = -0.35;
-          lElb = -0.95;
-          rSh = -0.88;
-          rElb = -0.85;
+          uRx = -0.26; // Curl chest slightly up to watch the catwalk ahead
+          hRx = -0.22; // Keep eyes level on oncoming obstacles
+          lHip = 1.34;
+          lKnee = -0.16;
+          lAnk = -0.28;
+          rHip = -0.38;
+          rKnee = -1.55;
+          rAnk = 0.25;
+          lSh = 0.34;
+          lElb = 0.92;
+          rSh = 0.84;
+          rElb = 0.88;
         } else if (!isOnGround) {
-          // Dynamic velocity-driven mid-air jump arc (launch rise -> apex tuck -> landing reach)
+          // Dynamic velocity-driven mid-air athletic hurdle jump
           const airFactor = Math.max(-1, Math.min(1, vy / 12.6));
           pY = 1.06;
-          pRx = 0.08 - airFactor * 0.14;
+          pRx = -0.10 + airFactor * 0.12;
           pRy = 0.08;
           uRy = -0.08;
-          hRx = airFactor * 0.1;
-          lHip = -0.95 - airFactor * 0.22;
-          lKnee = 1.28 + airFactor * 0.18;
-          lAnk = 0.35;
-          rHip = 0.35 - airFactor * 0.25;
-          rKnee = 0.92 - airFactor * 0.18;
-          rAnk = 0.2;
-          lSh = -1.05 - airFactor * 0.25;
-          lElb = -0.78;
-          rSh = -0.85 - airFactor * 0.15;
-          rElb = -0.92;
+          hRx = -airFactor * 0.08;
+          // Lead leg driven forward & tucked; trailing leg swept back
+          lHip = 1.02 + airFactor * 0.22;
+          lKnee = -1.26 - airFactor * 0.16;
+          lAnk = -0.25;
+          rHip = -0.40 + airFactor * 0.22;
+          rKnee = -0.94 + airFactor * 0.16;
+          rAnk = -0.18;
+          lSh = 0.96 + airFactor * 0.24;
+          lElb = 0.80;
+          rSh = 0.82 + airFactor * 0.16;
+          rElb = 0.96;
         } else {
-          // Fluid athletic sprint cycle with landing absorption squash!
+          // Biomechanically accurate FORWARD sprint cycle with landing absorption squash
           const s = Math.sin(stridePhase);
           const c = Math.cos(stridePhase);
-          const squashOffset = Math.max(0, landSquash) * 0.26;
+          const squashOffset = Math.max(0, landSquash) * 0.24;
 
-          pY = 1.04 + Math.abs(s) * 0.095 - squashOffset;
-          pRx = 0.16 + squashOffset * 0.65;
-          pRz = s * 0.06;
-          pRy = s * 0.13;
+          pY = 1.04 + Math.abs(s) * 0.09 - squashOffset;
+          pRx = -0.15 - squashOffset * 0.55; // Lean forward into the sprint!
+          pRz = s * 0.055;
+          pRy = -s * 0.12;
 
-          uRy = -s * 0.2;
-          uRx = 0.05;
-          hRy = s * 0.08; // Head stabilizes forward while shoulders twist!
-          hRx = -0.1;
+          uRy = s * 0.19; // Natural counter-rotation of shoulders vs hips
+          uRx = -0.04;
+          hRy = -s * 0.07; // Head stabilizes forward
+          hRx = 0.11;      // Eyes level ahead
 
-          // Left Leg: hip swing + knee lift/kick + ankle toe-off
-          lHip = s * 0.88;
-          lKnee = Math.max(0.1, -c * 1.02 + 0.45) + squashOffset * 1.1;
-          lAnk = -s * 0.32 + Math.max(0, c) * 0.25;
+          // Left Leg: +hip = forward swing (-Z), -knee = heel tuck behind glutes (+Z) during forward recovery
+          lHip = s * 0.86;
+          lKnee = -(0.14 + Math.max(0, Math.cos(stridePhase + 0.35)) * 1.18) - squashOffset * 1.05;
+          lAnk = s * 0.24 + Math.max(0, -c) * 0.22;
 
-          // Right Leg: opposite phase
-          rHip = -s * 0.88;
-          rKnee = Math.max(0.1, c * 1.02 + 0.45) + squashOffset * 1.1;
-          rAnk = s * 0.32 + Math.max(0, -c) * 0.25;
+          // Right Leg: exact opposite stride phase
+          rHip = -s * 0.86;
+          rKnee = -(0.14 + Math.max(0, Math.cos(stridePhase + Math.PI + 0.35)) * 1.18) - squashOffset * 1.05;
+          rAnk = -s * 0.24 + Math.max(0, c) * 0.22;
 
-          // Left Arm (Wrench)
+          // Left Arm (Wrench) — opposite phase to left leg, elbow bends FORWARD (+rotX)
           if (pmAnimTimer > 0) {
-            lSh = -1.42;
-            lElb = -0.58;
+            lSh = 1.32;
+            lElb = 0.56;
           } else {
-            lSh = -s * 0.72;
-            lElb = -0.88 - Math.max(0, -s) * 0.38;
+            lSh = -s * 0.74;
+            lElb = 0.86 + Math.max(0, -s) * 0.38;
           }
 
-          // Right Arm (Limble Mobile Scanner)
+          // Right Arm (Limble Mobile Scanner) — held up in front ready to scan
           if (pmAnimTimer > 0) {
-            rSh = -1.2;
-            rElb = -0.52;
+            rSh = 1.18;
+            rElb = 0.46;
           } else {
-            rSh = -0.44 + s * 0.26;
-            rElb = -1.08;
+            rSh = 0.44 + s * 0.26;
+            rElb = 1.04;
           }
         }
 
+        const rig = state.facilityId === 'catmode' ? catRigParts : techRigParts;
         const blend = isSliding ? 20 : (!isOnGround ? 15 : 22);
-        pelvis.position.y = damp(pelvis.position.y, pY, blend, dt);
-        pelvis.rotation.x = damp(pelvis.rotation.x, pRx, blend, dt);
-        pelvis.rotation.y = damp(pelvis.rotation.y, pRy, blend, dt);
-        pelvis.rotation.z = damp(pelvis.rotation.z, pRz, blend, dt);
+        rig.pelvis.position.y = damp(rig.pelvis.position.y, pY, blend, dt);
+        rig.pelvis.rotation.x = damp(rig.pelvis.rotation.x, pRx, blend, dt);
+        rig.pelvis.rotation.y = damp(rig.pelvis.rotation.y, pRy, blend, dt);
+        rig.pelvis.rotation.z = damp(rig.pelvis.rotation.z, pRz, blend, dt);
 
-        upperBody.rotation.y = damp(upperBody.rotation.y, uRy, blend, dt);
-        upperBody.rotation.x = damp(upperBody.rotation.x, uRx, blend, dt);
-        headGrp.rotation.y = damp(headGrp.rotation.y, hRy, blend, dt);
-        headGrp.rotation.x = damp(headGrp.rotation.x, hRx, blend, dt);
+        rig.upperBody.rotation.y = damp(rig.upperBody.rotation.y, uRy, blend, dt);
+        rig.upperBody.rotation.x = damp(rig.upperBody.rotation.x, uRx, blend, dt);
+        rig.headGrp.rotation.y = damp(rig.headGrp.rotation.y, hRy, blend, dt);
+        rig.headGrp.rotation.x = damp(rig.headGrp.rotation.x, hRx, blend, dt);
 
-        techBody.rotation.z = damp(techBody.rotation.z, lateralVel * -0.15, 16, dt);
+        rig.body.rotation.z = damp(rig.body.rotation.z, lateralVel * -0.15, 16, dt);
 
-        leftLeg.hip.rotation.x = damp(leftLeg.hip.rotation.x, lHip, blend, dt);
-        leftLeg.knee.rotation.x = damp(leftLeg.knee.rotation.x, lKnee, blend, dt);
-        leftLeg.ankle.rotation.x = damp(leftLeg.ankle.rotation.x, lAnk, blend, dt);
+        rig.leftLeg.hip.rotation.x = damp(rig.leftLeg.hip.rotation.x, lHip, blend, dt);
+        rig.leftLeg.knee.rotation.x = damp(rig.leftLeg.knee.rotation.x, lKnee, blend, dt);
+        rig.leftLeg.ankle.rotation.x = damp(rig.leftLeg.ankle.rotation.x, lAnk, blend, dt);
 
-        rightLeg.hip.rotation.x = damp(rightLeg.hip.rotation.x, rHip, blend, dt);
-        rightLeg.knee.rotation.x = damp(rightLeg.knee.rotation.x, rKnee, blend, dt);
-        rightLeg.ankle.rotation.x = damp(rightLeg.ankle.rotation.x, rAnk, blend, dt);
+        rig.rightLeg.hip.rotation.x = damp(rig.rightLeg.hip.rotation.x, rHip, blend, dt);
+        rig.rightLeg.knee.rotation.x = damp(rig.rightLeg.knee.rotation.x, rKnee, blend, dt);
+        rig.rightLeg.ankle.rotation.x = damp(rig.rightLeg.ankle.rotation.x, rAnk, blend, dt);
 
-        leftArm.shoulder.rotation.x = damp(leftArm.shoulder.rotation.x, lSh, blend, dt);
-        leftArm.elbow.rotation.x = damp(leftArm.elbow.rotation.x, lElb, blend, dt);
-        rightArm.shoulder.rotation.x = damp(rightArm.shoulder.rotation.x, rSh, blend, dt);
-        rightArm.elbow.rotation.x = damp(rightArm.elbow.rotation.x, rElb, blend, dt);
+        rig.leftArm.shoulder.rotation.x = damp(rig.leftArm.shoulder.rotation.x, lSh, blend, dt);
+        rig.leftArm.elbow.rotation.x = damp(rig.leftArm.elbow.rotation.x, lElb, blend, dt);
+        rig.rightArm.shoulder.rotation.x = damp(rig.rightArm.shoulder.rotation.x, rSh, blend, dt);
+        rig.rightArm.elbow.rotation.x = damp(rig.rightArm.elbow.rotation.x, rElb, blend, dt);
+
+        // Fluid 4-Segment S-Curve Feline Tail Animation in Cat Mode!
+        if (state.facilityId === 'catmode') {
+          for (let ti = 0; ti < catTailSegs.length; ti++) {
+            const seg = catTailSegs[ti];
+            const waveY = Math.sin(stridePhase * 1.15 - ti * 0.72) * (0.28 + ti * 0.06) + lateralVel * 0.16;
+            const waveX = isSliding
+              ? (ti === 0 ? -0.25 : 0.12)
+              : (!isOnGround ? (ti === 0 ? -0.35 : 0.08) : (0.18 + Math.cos(stridePhase - ti * 0.65) * 0.14));
+            seg.rotation.y = damp(seg.rotation.y, waveY, 16, dt);
+            seg.rotation.x = damp(seg.rotation.x, waveX, 16, dt);
+          }
+        }
       }
 
       // =========================================================================
@@ -2470,19 +4314,58 @@
         }
       }
 
+      function animateEnvironmentProps(timeNow, dt) {
+        const flare = envGroup.getObjectByName('flareFlame', true);
+        if (flare) {
+          const fScale = 0.85 + Math.sin(timeNow * 15) * 0.18;
+          flare.scale.set(fScale, 0.9 + Math.cos(timeNow * 11) * 0.16, fScale);
+        }
+        for (let i = 0; i < rackSegments.length; i++) {
+          const seg = rackSegments[i];
+          seg.traverse((obj) => {
+            if (obj.name === 'animFan') {
+              obj.rotation.y += dt * 7.5;
+            } else if (obj.name === 'animRobot') {
+              obj.rotation.y = Math.sin(timeNow * 2.1 + i * 1.3) * 0.65;
+            } else if (obj.name === 'animPress') {
+              obj.position.y = -0.35 + Math.sin(timeNow * 3.8 + i) * 0.42;
+            } else if (obj.name === 'animSteam') {
+              const sc = 1.0 + Math.sin(timeNow * 1.8 + i) * 0.14;
+              obj.scale.set(1.15 * sc, 0.85 * sc, 1.15 * sc);
+            } else if (obj.name === 'animBeacon') {
+              obj.visible = Math.sin(timeNow * 5.0 + i * 1.7) > -0.25;
+            } else if (obj.name === 'animDisco') {
+              obj.rotation.y += dt * 1.85;
+              obj.rotation.x += dt * 0.45;
+            } else if (obj.name === 'animLaser') {
+              obj.rotation.z = obj.userData.baseZ + Math.sin(timeNow * 3.6 + obj.userData.phase) * 0.58;
+              obj.rotation.x = Math.cos(timeNow * 2.4 + obj.userData.phase) * 0.32;
+            } else if (obj.name === 'animSub') {
+              const pump = 1.0 + Math.max(0, Math.sin(timeNow * 13.4)) * 0.24;
+              obj.scale.set(0.35 * pump, pump, pump);
+            } else if (obj.name === 'animEqBar') {
+              const eq = 0.28 + Math.abs(Math.sin(timeNow * 6.8 + obj.userData.phase)) * 1.05;
+              obj.scale.y = eq;
+            }
+          });
+        }
+        if (state.facilityId === 'catmode') {
+          const dome = envGroup.getObjectByName('animClubDome', true);
+          if (dome) dome.rotation.y += dt * 0.12;
+          sunLight.color.setHSL((timeNow * 0.18) % 1, 0.9, 0.65);
+        }
+      }
+
       function updateMenuPreview(dt) {
         state.menuTime += dt;
         const dz = 10 * dt;
         catwalkTex.offset.y -= dz * 0.095;
+        catwalkNeonTex.offset.y -= dz * 0.095;
         for (let i = 0; i < rackSegments.length; i++) {
           rackSegments[i].position.z += dz;
           if (rackSegments[i].position.z > 15) rackSegments[i].position.z -= RACK_COUNT * RACK_SPACING;
         }
-        const flare = envGroup.getObjectByName('flareFlame', true);
-        if (flare) {
-          const fScale = 0.85 + Math.sin(state.menuTime * 14) * 0.18;
-          flare.scale.set(fScale, 0.9 + Math.cos(state.menuTime * 10) * 0.16, fScale);
-        }
+        animateEnvironmentProps(state.menuTime, dt);
 
         techRig.position.set(0, 0, 0);
         animateTechnician(dt, state.menuTime * 8.2, true, false, 0, 0, 0, 0);
@@ -2504,8 +4387,10 @@
         state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 2);
         const dz = state.speed * dt;
         catwalkTex.offset.y -= dz * 0.095;
+        catwalkNeonTex.offset.y -= dz * 0.095;
 
         const isOverdrive = state.overdriveTimer > 0;
+        sfx.setOverdrive(isOverdrive);
         if (isOverdrive) {
           state.overdriveTimer = Math.max(0, state.overdriveTimer - dt);
           state.overdriveCharge = (state.overdriveTimer / 7.0) * 100;
@@ -2527,11 +4412,7 @@
           if (rackSegments[i].position.z > 15) rackSegments[i].position.z -= RACK_COUNT * RACK_SPACING;
         }
 
-        const flare = envGroup.getObjectByName('flareFlame', true);
-        if (flare) {
-          const fScale = 0.85 + Math.sin(state.elapsed * 16) * 0.18;
-          flare.scale.set(fScale, 0.9 + Math.cos(state.elapsed * 12) * 0.16, fScale);
-        }
+        animateEnvironmentProps(state.elapsed, dt);
 
         // Technician physics & articulated animation
         const t = state.tech;
@@ -2819,6 +4700,7 @@
 
       pickRefinery.addEventListener('click', () => selectFacility('refinery'));
       pickPlant.addEventListener('click', () => selectFacility('plant'));
+      pickCat.addEventListener('click', () => { selectFacility('catmode'); sfx.startCatMusic(); });
       startBtn.addEventListener('click', startGame);
       resumeBtn.addEventListener('click', resumeGame);
       pauseMenuBtn.addEventListener('click', showMenu);
