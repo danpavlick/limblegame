@@ -60,7 +60,7 @@
       z-index: 8;
     }
 
-    /* MODERN RUNNER FLOATING HUD */
+    /* FLOATING GAMEPLAY HUD */
     .hud-overlay {
       position: absolute;
       top: 0;
@@ -119,10 +119,7 @@
       box-shadow: 0 0 14px rgba(186, 255, 66, 0.7);
     }
 
-    .rev-text {
-      display: flex;
-      flex-direction: column;
-    }
+    .rev-text { display: flex; flex-direction: column; }
 
     .rev-amount {
       font-family: 'JetBrains Mono', monospace;
@@ -140,7 +137,6 @@
       letter-spacing: 0.02em;
     }
 
-    /* TOP CENTER: OVERDRIVE METER & HIGH SCORE */
     .hud-center {
       display: flex;
       flex-direction: column;
@@ -189,7 +185,6 @@
       border: 1px solid rgba(255, 255, 255, 0.14);
     }
 
-    /* TOP RIGHT */
     .hud-right {
       display: flex;
       align-items: center;
@@ -232,7 +227,6 @@
     .icon-btn:hover { background: rgba(18, 28, 72, 0.9); }
     .icon-btn:active { transform: scale(0.92); }
 
-    /* PM SCAN TOAST */
     .pm-toast {
       position: absolute;
       top: 76px;
@@ -257,10 +251,7 @@
       transition: opacity 0.18s ease, transform 0.2s ease;
     }
 
-    .pm-toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
+    .pm-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .callout-layer {
       position: absolute;
@@ -289,7 +280,6 @@
       100% { opacity: 0; transform: translate(-50%, -72px) scale(1); }
     }
 
-    /* SUBTLE BOTTOM CHEVRONS */
     .swipe-hints {
       position: absolute;
       bottom: max(18px, env(safe-area-inset-bottom));
@@ -327,9 +317,7 @@
       transform: scale(0.92);
     }
 
-    /* =====================================================================
-       CLEAN, MINIMAL, LIMBLE-BRANDED INTRO SCREEN (FLOATING OVER LIVE 3D!)
-       ===================================================================== */
+    /* CLEAN LIMBLE-BRANDED INTRO SCREEN */
     .intro-overlay {
       position: absolute;
       inset: 0;
@@ -339,8 +327,7 @@
       align-items: center;
       justify-content: space-between;
       padding: max(28px, env(safe-area-inset-top)) 20px max(26px, env(safe-area-inset-bottom));
-      background: linear-gradient(180deg, rgba(4, 7, 35, 0.72) 0%, rgba(4, 7, 35, 0.14) 44%, rgba(4, 7, 35, 0.84) 100%);
-      transition: opacity 0.25s ease;
+      background: linear-gradient(180deg, rgba(4, 7, 35, 0.7) 0%, rgba(4, 7, 35, 0.1) 46%, rgba(4, 7, 35, 0.84) 100%);
     }
 
     .intro-overlay.hidden { display: none; }
@@ -356,11 +343,11 @@
     .limble-wordmark {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       padding: 8px 18px;
       border-radius: 999px;
-      background: rgba(4, 7, 35, 0.78);
-      border: 1.5px solid rgba(186, 255, 66, 0.45);
+      background: rgba(4, 7, 35, 0.8);
+      border: 1.5px solid rgba(186, 255, 66, 0.48);
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
       backdrop-filter: blur(8px);
       margin-bottom: 12px;
@@ -374,9 +361,7 @@
       color: #ffffff;
     }
 
-    .limble-wordmark-text span {
-      color: var(--limble-green);
-    }
+    .limble-wordmark-text span { color: var(--limble-green); }
 
     .intro-title {
       margin: 0;
@@ -389,10 +374,7 @@
       text-shadow: 0 6px 28px rgba(4, 7, 35, 0.9);
     }
 
-    .intro-title em {
-      font-style: normal;
-      color: var(--limble-green);
-    }
+    .intro-title em { font-style: normal; color: var(--limble-green); }
 
     .intro-bottom {
       width: 100%;
@@ -469,7 +451,7 @@
     .intro-hint {
       font-size: 11.5px;
       font-weight: 600;
-      color: rgba(226, 232, 240, 0.82);
+      color: rgba(226, 232, 240, 0.85);
       text-shadow: 0 2px 8px rgba(4, 7, 35, 0.9);
       text-align: center;
     }
@@ -523,11 +505,7 @@
       font-weight: 800;
     }
 
-    .modal-sub {
-      margin: 0 0 14px;
-      font-size: 13px;
-      color: #cbd5e1;
-    }
+    .modal-sub { margin: 0 0 14px; font-size: 13px; color: #cbd5e1; }
 
     .report-hero {
       padding: 14px;
@@ -646,14 +624,14 @@
       <button id="chevRight" class="chevron-btn" type="button" aria-label="Move Right">»</button>
     </div>
 
-    <!-- CLEAN, LIMBLE-BRANDED INTRO SCREEN OVER LIVE 3D CAMERA -->
+    <!-- CLEAN LIMBLE-BRANDED INTRO SCREEN WITH LIMBLE COG LOGO -->
     <div id="startOverlay" class="intro-overlay">
       <div class="intro-hero">
         <div class="limble-wordmark">
-          <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect width="32" height="32" rx="7" fill="#BAFF42"/>
-            <path d="M9 7H14.5V19.5H23V25H9V7Z" fill="#040723"/>
-            <rect x="18" y="7" width="5" height="9" rx="1.5" fill="#040723"/>
+          <svg width="26" height="26" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path fill="#BAFF42" d="M15.4 2h5.2l.9 3.8c1.1.3 2.1.7 3 1.3l3.4-2 3.7 3.7-2 3.4c.6.9 1 1.9 1.3 3l3.8.9v5.2l-3.8.9c-.3 1.1-.7 2.1-1.3 3l2 3.4-3.7 3.7-3.4-2c-.9.6-1.9 1-3 1.3l-.9 3.8h-5.2l-.9-3.8c-1.1-.3-2.1-.7-3-1.3l-3.4 2-3.7-3.7 2-3.4c-.6-.9-1-1.9-1.3-3L2 20.6v-5.2l3.8-.9c.3-1.1.7-2.1 1.3-3l-2-3.4 3.7-3.7 3.4 2c.9-.6 1.9-1 3-1.3L15.4 2z"/>
+            <circle cx="18" cy="18" r="6.8" fill="#040723"/>
+            <circle cx="18" cy="18" r="3.2" fill="#BAFF42"/>
           </svg>
           <div class="limble-wordmark-text">LIMBLE <span>CMMS</span></div>
         </div>
@@ -673,7 +651,7 @@
         </div>
 
         <button id="startBtn" class="play-cta" type="button">TAP TO RUN</button>
-        <div class="intro-hint">Swipe or WASD · Hit green Limble PM gates · One crash ends the shift</div>
+        <div class="intro-hint">Swipe or WASD · Hit green Limble cog PM gates · One crash ends the shift</div>
       </div>
     </div>
 
@@ -737,13 +715,10 @@
           id: 'refinery',
           name: 'PROCESS REFINERY',
           baseRate: 850,
-          fogColor: 0x24344e,
-          skyTop: '#0d1b38',
-          skyMid: '#2b456e',
-          skyHorizon: '#e59a5c',
+          fogColor: 0x26344c,
           sunColor: 0xffca85,
-          hemiSky: 0x9cc0ec,
-          hemiGround: 0x2b242a,
+          hemiSky: 0x9ec2ee,
+          hemiGround: 0x2e252a,
           pmNames: [
             'Pump P-104 Seal Check',
             'Heat Exchanger HX-208',
@@ -757,13 +732,10 @@
           id: 'plant',
           name: 'MANUFACTURING PLANT',
           baseRate: 720,
-          fogColor: 0x13223d,
-          skyTop: '#071126',
-          skyMid: '#152b54',
-          skyHorizon: '#2f568a',
-          sunColor: 0xe0f2fe,
-          hemiSky: 0xb0d0f8,
-          hemiGround: 0x1a2436,
+          fogColor: 0x162238,
+          sunColor: 0xe6f2ff,
+          hemiSky: 0xb4d3fa,
+          hemiGround: 0x1e293b,
           pmNames: [
             'CNC Mill M-204 Filter',
             'Robotic Welder RW-09',
@@ -831,53 +803,217 @@
       const sfx = new SoundEngine();
 
       // =========================================================================
-      // PROCEDURAL TEXTURES (INCLUDING LIMBLE GREEN LOGO SCANNER TEXTURE!)
+      // PROCEDURAL TEXTURES (PANORAMIC REFINERY SKYLINE, FACTORY WALLS, LIMBLE COG)
       // =========================================================================
-      function makeLimbleLogoTexture(bgHex = '#040723', withBorder = true) {
+      function drawCogPath2D(g, cx, cy, outerR, innerR, teeth) {
+        g.beginPath();
+        const step = (Math.PI * 2) / (teeth * 2);
+        for (let i = 0; i < teeth * 2; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const a = i * step - Math.PI / 2;
+          const x = cx + Math.cos(a) * r;
+          const y = cy + Math.sin(a) * r;
+          if (i === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+        g.closePath();
+      }
+
+      function makeLimbleCogPhoneTexture() {
         const c = document.createElement('canvas');
         c.width = 256;
-        c.height = 256;
+        c.height = 384;
         const g = c.getContext('2d');
+        g.fillStyle = '#040723';
+        g.fillRect(0, 0, 256, 384);
 
-        // Background
-        g.fillStyle = bgHex;
-        g.fillRect(0, 0, 256, 256);
-
-        if (withBorder) {
-          g.strokeStyle = '#BAFF42';
-          g.lineWidth = 14;
-          g.strokeRect(10, 10, 236, 236);
-        }
-
-        // Subtle Limble Green radial glow behind emblem
-        const glow = g.createRadialGradient(128, 114, 10, 128, 114, 110);
-        glow.addColorStop(0, 'rgba(186, 255, 66, 0.32)');
-        glow.addColorStop(1, 'rgba(186, 255, 66, 0)');
-        g.fillStyle = glow;
-        g.fillRect(0, 0, 256, 256);
-
-        // Iconic Limble Green Geometric Logo Mark (#BAFF42)
+        // Top Limble green header bar
         g.fillStyle = '#BAFF42';
-        // Rounded outer square badge
+        g.fillRect(0, 0, 256, 56);
+        g.fillStyle = '#040723';
+        g.font = '800 26px "Plus Jakarta Sans", sans-serif';
+        g.textAlign = 'center';
+        g.fillText('LIMBLE CMMS', 128, 37);
+
+        // Glowing Limble Cog in center of phone UI
+        const glow = g.createRadialGradient(128, 175, 10, 128, 175, 95);
+        glow.addColorStop(0, 'rgba(186,255,66,0.35)');
+        glow.addColorStop(1, 'rgba(186,255,66,0)');
+        g.fillStyle = glow;
+        g.fillRect(0, 60, 256, 230);
+
+        g.fillStyle = '#BAFF42';
+        drawCogPath2D(g, 128, 175, 68, 52, 8);
+        g.fill();
+        g.fillStyle = '#040723';
         g.beginPath();
-        g.roundRect(56, 36, 144, 134, 24);
+        g.arc(128, 175, 28, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#BAFF42';
+        g.beginPath();
+        g.arc(128, 175, 13, 0, Math.PI * 2);
         g.fill();
 
-        // Cutout stylized "L" + accent bar inside badge
-        g.fillStyle = '#040723';
-        g.fillRect(82, 58, 28, 88);
-        g.fillRect(82, 120, 88, 26);
-        g.fillStyle = '#040723';
-        g.fillRect(136, 58, 34, 46);
-
-        // Bold "LIMBLE" text in Limble Green underneath
+        // Active PM checklist rows
+        g.fillStyle = '#3898EC';
+        g.fillRect(24, 276, 208, 32);
         g.fillStyle = '#BAFF42';
-        g.font = '800 34px "Plus Jakarta Sans", sans-serif';
-        g.textAlign = 'center';
-        g.fillText('LIMBLE', 128, 214);
+        g.fillRect(24, 322, 168, 28);
+        return new THREE.CanvasTexture(c);
+      }
+
+      // Rich 360° Panoramic Refinery Dusk Horizon Texture (zero blank background!)
+      function makeRefineryPanoramaTexture() {
+        const c = document.createElement('canvas');
+        c.width = 2048;
+        c.height = 512;
+        const g = c.getContext('2d');
+
+        // Sunset/twilight sky gradient
+        const sky = g.createLinearGradient(0, 0, 0, 512);
+        sky.addColorStop(0.0, '#0b1834');
+        sky.addColorStop(0.32, '#223a63');
+        sky.addColorStop(0.56, '#7e5a63');
+        sky.addColorStop(0.7, '#e2985c');
+        sky.addColorStop(0.82, '#282c3f');
+        sky.addColorStop(1.0, '#111827');
+        g.fillStyle = sky;
+        g.fillRect(0, 0, 2048, 512);
+
+        // Soft dramatic sunset cloud bands
+        g.fillStyle = 'rgba(255, 198, 138, 0.16)';
+        for (let i = 0; i < 18; i++) {
+          g.beginPath();
+          g.ellipse((i * 130) % 2048, 180 + (i % 4) * 32, 140 + (i % 3) * 60, 14 + (i % 3) * 6, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Far-layer silhouetted refinery skyline (towers, cooling towers, tank farms, pipe bridges)
+        const baseY = 395;
+        g.fillStyle = '#182338';
+        g.fillRect(0, baseY - 22, 2048, 140);
+
+        for (let x = 0; x < 2048; x += 68) {
+          const idx = Math.floor(x / 68);
+          const kind = idx % 5;
+          g.fillStyle = idx % 2 === 0 ? '#1b2840' : '#141e33';
+          if (kind === 0) {
+            // Tall cracking tower + top flare pipe
+            const h = 115 + (idx % 3) * 38;
+            g.fillRect(x, baseY - h, 26, h);
+            g.fillRect(x - 6, baseY - h * 0.72, 38, 5);
+            g.fillRect(x - 6, baseY - h * 0.44, 38, 5);
+            g.fillRect(x + 11, baseY - h - 22, 4, 22);
+          } else if (kind === 1) {
+            // Wide industrial storage tank
+            g.fillRect(x - 6, baseY - 58, 62, 58);
+            g.beginPath();
+            g.ellipse(x + 25, baseY - 58, 31, 8, 0, Math.PI, 0);
+            g.fill();
+          } else if (kind === 2) {
+            // Hyperbolic cooling tower + rising vapor plume
+            g.beginPath();
+            g.moveTo(x, baseY);
+            g.quadraticCurveTo(x + 12, baseY - 50, x + 6, baseY - 92);
+            g.lineTo(x + 48, baseY - 92);
+            g.quadraticCurveTo(x + 42, baseY - 50, x + 54, baseY);
+            g.closePath();
+            g.fill();
+            // White vapor cloud above cooling tower
+            g.fillStyle = 'rgba(226, 232, 240, 0.22)';
+            g.beginPath();
+            g.arc(x + 28, baseY - 108, 22, 0, Math.PI * 2);
+            g.arc(x + 42, baseY - 126, 28, 0, Math.PI * 2);
+            g.fill();
+          } else if (kind === 3) {
+            // Spherical Hortonsphere tank
+            g.beginPath();
+            g.arc(x + 26, baseY - 38, 26, 0, Math.PI * 2);
+            g.fill();
+            g.fillRect(x + 8, baseY - 22, 5, 22);
+            g.fillRect(x + 40, baseY - 22, 5, 22);
+          } else {
+            // Multi-pipe industrial truss bridge
+            g.fillRect(x - 10, baseY - 68, 76, 12);
+            g.fillRect(x + 4, baseY - 68, 6, 68);
+            g.fillRect(x + 48, baseY - 68, 6, 68);
+          }
+
+          // Twinkling warm industrial facility lights across the skyline!
+          for (let l = 0; l < 4; l++) {
+            g.fillStyle = l === 0 ? '#fbbf24' : '#fde68a';
+            g.fillRect(x + 6 + l * 13, baseY - 26 - ((idx * 17 + l * 23) % 72), 3, 3);
+          }
+          if (kind === 0) {
+            // Red aviation beacon on tall tower
+            g.fillStyle = '#ef4444';
+            g.beginPath();
+            g.arc(x + 13, baseY - (115 + (idx % 3) * 38) - 24, 3, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
 
         const tex = new THREE.CanvasTexture(c);
-        tex.anisotropy = 8;
+        tex.wrapS = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      // Corrugated Industrial Warehouse Wall Texture for Manufacturing Plant!
+      function makeFactoryWallTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const g = c.getContext('2d');
+
+        // Upper painted industrial steel siding
+        g.fillStyle = '#1e2c44';
+        g.fillRect(0, 0, 512, 512);
+
+        // Vertical corrugated metal ribs
+        for (let x = 0; x < 512; x += 16) {
+          g.fillStyle = 'rgba(255,255,255,0.045)';
+          g.fillRect(x, 0, 6, 512);
+          g.fillStyle = 'rgba(0,0,0,0.14)';
+          g.fillRect(x + 6, 0, 4, 512);
+        }
+
+        // High clerestory factory windows glowing cool daylight blue
+        for (let wx = 28; wx < 490; wx += 120) {
+          g.fillStyle = '#0b1324';
+          g.fillRect(wx - 4, 46, 92, 74);
+          const winGrad = g.createLinearGradient(0, 50, 0, 116);
+          winGrad.addColorStop(0, '#93c5fd');
+          winGrad.addColorStop(1, '#3b82f6');
+          g.fillStyle = winGrad;
+          g.fillRect(wx, 50, 84, 66);
+          g.fillStyle = '#1e293b';
+          g.fillRect(wx + 40, 50, 4, 66);
+          g.fillRect(wx, 82, 84, 4);
+        }
+
+        // Lower concrete dado wall + crisp safety yellow/Limble stripe
+        g.fillStyle = '#334155';
+        g.fillRect(0, 340, 512, 172);
+        g.fillStyle = '#eab308';
+        g.fillRect(0, 330, 512, 14);
+        g.fillStyle = '#baff42';
+        g.fillRect(0, 322, 512, 6);
+
+        // Subtle bay signage panel
+        g.fillStyle = '#040723';
+        g.fillRect(160, 195, 192, 54);
+        g.strokeStyle = '#BAFF42';
+        g.lineWidth = 4;
+        g.strokeRect(160, 195, 192, 54);
+        g.fillStyle = '#BAFF42';
+        g.font = '800 22px "Plus Jakarta Sans", sans-serif';
+        g.textAlign = 'center';
+        g.fillText('ZERO DOWNTIME', 256, 230);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.repeat.set(9, 1);
         return tex;
       }
 
@@ -889,14 +1025,11 @@
         g.fillStyle = '#2b3648';
         g.fillRect(0, 0, 512, 512);
 
-        // Center bright brushed diamond-plate lane
         g.fillStyle = '#4f5f75';
         g.fillRect(166, 0, 180, 512);
         g.fillStyle = '#38465b';
         for (let y = 0; y < 512; y += 16) {
-          for (let x = 176; x < 340; x += 20) {
-            g.fillRect(x + ((y / 16) % 2) * 8, y, 8, 3);
-          }
+          for (let x = 176; x < 340; x += 20) g.fillRect(x + ((y / 16) % 2) * 8, y, 8, 3);
         }
         const sheen = g.createLinearGradient(166, 0, 346, 0);
         sheen.addColorStop(0, 'rgba(15,23,42,0.42)');
@@ -905,7 +1038,6 @@
         g.fillStyle = sheen;
         g.fillRect(166, 0, 180, 512);
 
-        // Perforated grating side lanes
         [24, 362].forEach((gx) => {
           g.fillStyle = '#1b2638';
           g.fillRect(gx, 0, 126, 512);
@@ -915,7 +1047,6 @@
           for (let x = gx; x <= gx + 126; x += 21) g.fillRect(x, 0, 4, 512);
         });
 
-        // Crisp yellow/black safety striping along both edges
         [0, 488].forEach((sx) => {
           g.fillStyle = '#facc15';
           g.fillRect(sx, 0, 24, 512);
@@ -999,22 +1130,6 @@
         return tex;
       }
 
-      function makeSkyTexture(top, mid, horizon) {
-        const c = document.createElement('canvas');
-        c.width = 64;
-        c.height = 512;
-        const g = c.getContext('2d');
-        const grad = g.createLinearGradient(0, 0, 0, 512);
-        grad.addColorStop(0.0, top);
-        grad.addColorStop(0.42, mid);
-        grad.addColorStop(0.68, horizon);
-        grad.addColorStop(0.84, '#24293d');
-        grad.addColorStop(1.0, '#0f172a');
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 64, 512);
-        return new THREE.CanvasTexture(c);
-      }
-
       function makeSmokeStackTexture() {
         const c = document.createElement('canvas');
         c.width = 64;
@@ -1077,7 +1192,7 @@
       // =========================================================================
       // STORAGE & UI HELPERS
       // =========================================================================
-      const STORAGE_KEY = 'limble_uptime_runner_3d_v3_bests';
+      const STORAGE_KEY = 'limble_uptime_runner_3d_v4_bests';
       function loadBests() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -1142,55 +1257,97 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.22;
+      renderer.toneMappingExposure = 1.24;
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 220);
+      const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 240);
 
-      const hemiLight = new THREE.HemisphereLight(0x9cc0ec, 0x2b242a, 1.12);
+      const hemiLight = new THREE.HemisphereLight(0x9ec2ee, 0x2e252a, 1.15);
       scene.add(hemiLight);
 
-      const sunLight = new THREE.DirectionalLight(0xffca85, 1.45);
+      const sunLight = new THREE.DirectionalLight(0xffca85, 1.48);
       sunLight.position.set(-16, 28, -16);
       sunLight.castShadow = true;
       sunLight.shadow.mapSize.width = 1024;
       sunLight.shadow.mapSize.height = 1024;
       scene.add(sunLight);
 
-      const rimLight = new THREE.DirectionalLight(0x3898ec, 0.65);
-      rimLight.position.set(14, 9, 14);
+      const rimLight = new THREE.DirectionalLight(0x3898ec, 0.72);
+      rimLight.position.set(14, 10, 14);
       scene.add(rimLight);
 
-      const catwalkLight = new THREE.PointLight(0xffe4b8, 1.25, 32);
+      const catwalkLight = new THREE.PointLight(0xffe4b8, 1.25, 34);
       catwalkLight.position.set(0, 5.2, -2);
       scene.add(catwalkLight);
 
-      // Shared PBR Materials
+      // Shared Textures & Materials
       const catwalkTex = makeCatwalkTexture();
       const hazardTex = makeHazardTexture();
       const steelTex = makeMetalTexture('#899bb0', '#5c412d');
       const tankTex = makeMetalTexture('#a5b4c4', '#523b2a');
       const smokeStackTex = makeSmokeStackTexture();
-      const limbleLogoTex = makeLimbleLogoTexture('#040723', true);
-      const limblePhoneTex = makeLimbleLogoTexture('#040723', false);
+      const refineryPanoTex = makeRefineryPanoramaTexture();
+      const factoryWallTex = makeFactoryWallTexture();
+      const limblePhoneTex = makeLimbleCogPhoneTexture();
 
-      const matCatwalk = new THREE.MeshStandardMaterial({ map: catwalkTex, roughness: 0.52, metalness: 0.52 });
-      const matHazard = new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.42, metalness: 0.22 });
-      const matPipe = new THREE.MeshStandardMaterial({ map: steelTex, roughness: 0.3, metalness: 0.78 });
-      const matTank = new THREE.MeshStandardMaterial({ map: tankTex, roughness: 0.4, metalness: 0.58 });
-      const matDarkSteel = new THREE.MeshStandardMaterial({ color: 0x212c3f, roughness: 0.48, metalness: 0.72 });
-      const matYellowRail = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.38 });
-      const matRustPipe = new THREE.MeshStandardMaterial({ color: 0x94613f, roughness: 0.55, metalness: 0.5 });
+      const matCatwalk = new THREE.MeshStandardMaterial({ map: catwalkTex, roughness: 0.5, metalness: 0.54 });
+      const matHazard = new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.4, metalness: 0.22 });
+      const matPipe = new THREE.MeshStandardMaterial({ map: steelTex, roughness: 0.28, metalness: 0.78 });
+      const matTank = new THREE.MeshStandardMaterial({ map: tankTex, roughness: 0.38, metalness: 0.58 });
+      const matDarkSteel = new THREE.MeshStandardMaterial({ color: 0x212c3f, roughness: 0.46, metalness: 0.72 });
+      const matYellowRail = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.28, metalness: 0.38 });
+      const matRustPipe = new THREE.MeshStandardMaterial({ color: 0x94613f, roughness: 0.52, metalness: 0.5 });
       const matWarmLight = new THREE.MeshBasicMaterial({ color: 0xfff5cc });
       const matAmberGlow = new THREE.MeshBasicMaterial({ color: 0xffa62b });
       const matLimbleGlow = new THREE.MeshBasicMaterial({ color: 0xbaff42 });
+      const matLimbleCog = new THREE.MeshStandardMaterial({
+        color: 0xbaff42,
+        emissive: 0x65a30d,
+        emissiveIntensity: 0.75,
+        metalness: 0.35,
+        roughness: 0.22
+      });
       const matGoldBolt = new THREE.MeshStandardMaterial({
         color: 0xfcd34d,
         emissive: 0xea8c00,
-        emissiveIntensity: 0.75,
+        emissiveIntensity: 0.78,
         metalness: 0.9,
         roughness: 0.14
       });
+
+      // =========================================================================
+      // TRUE 3D EXTRUDED LIMBLE COG LOGO GEOMETRY (SHARED FOR PM GATES!)
+      // =========================================================================
+      function createLimbleCogGeometry(outerR = 0.68, innerR = 0.52, holeR = 0.26, teeth = 8, depth = 0.18) {
+        const shape = new THREE.Shape();
+        const totalPts = teeth * 4;
+        for (let i = 0; i < totalPts; i++) {
+          const t = i % 4;
+          const r = (t === 1 || t === 2) ? outerR : innerR;
+          const a = (i / totalPts) * Math.PI * 2;
+          const x = Math.cos(a) * r;
+          const y = Math.sin(a) * r;
+          if (i === 0) shape.moveTo(x, y);
+          else shape.lineTo(x, y);
+        }
+        shape.closePath();
+
+        const hole = new THREE.Path();
+        hole.absarc(0, 0, holeR, 0, Math.PI * 2, true);
+        shape.holes.push(hole);
+
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth,
+          bevelEnabled: true,
+          bevelThickness: 0.035,
+          bevelSize: 0.03,
+          bevelSegments: 2
+        });
+        geo.center();
+        return geo;
+      }
+
+      const limbleCogGeo = createLimbleCogGeometry(0.68, 0.52, 0.26, 8, 0.18);
 
       const envGroup = new THREE.Group();
       const dynamicGroup = new THREE.Group();
@@ -1202,7 +1359,7 @@
       const RACK_COUNT = 12;
 
       // =========================================================================
-      // 3D PARTICLE SYSTEM (SPARKS, GOLD BURSTS, LIMBLE GREEN PM RING BURSTS!)
+      // 3D PARTICLE SYSTEM
       // =========================================================================
       const particles = [];
       const sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
@@ -1225,118 +1382,270 @@
       }
 
       // =========================================================================
-      // STYLIZED MODERN 3D TECHNICIAN (HARD HAT + WRENCH + LIMBLE GREEN LOGO PHONE)
+      // HIGH-DEFINITION SCULPTED & ARTICULATED 3D TECHNICIAN CHARACTER
+      // (LAYERED ANSI SAFETY VEST, RADIO/TOOL BELT, KNEE PADS, ARTICULATED ANKLES)
       // =========================================================================
       const techRig = new THREE.Group();
       scene.add(techRig);
-      const techBody = new THREE.Group();
-      techRig.add(techBody);
 
-      // Ground contact shadow disc (adds crisp grounded arcade polish!)
+      // Ground contact shadow
       const shadowDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(0.68, 18),
-        new THREE.MeshBasicMaterial({ color: 0x040723, transparent: true, opacity: 0.5 })
+        new THREE.CircleGeometry(0.76, 24),
+        new THREE.MeshBasicMaterial({ color: 0x040723, transparent: true, opacity: 0.54 })
       );
       shadowDisc.rotation.x = -Math.PI / 2;
       shadowDisc.position.y = 0.03;
       techRig.add(shadowDisc);
 
-      const matJacket = new THREE.MeshStandardMaterial({ color: 0xd9f93d, roughness: 0.4 });
-      const matOrangeSleeve = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.42 });
-      const matReflective = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x94a3b8, emissiveIntensity: 0.45, roughness: 0.2 });
-      const matDenim = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.65 });
-      const matBoot = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
-      const matBelt = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.6 });
+      const techBody = new THREE.Group();
+      techRig.add(techBody);
 
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.94, 0.44), matJacket);
-      torso.position.y = 1.48;
-      torso.castShadow = true;
-      techBody.add(torso);
+      // High-Definition Character Materials
+      const matVest = new THREE.MeshStandardMaterial({ color: 0xd9f93d, roughness: 0.34, metalness: 0.06 });
+      const matVestTrim = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+      const matJacketOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.38 });
+      const matShirtNavy = new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.55 });
+      const matReflective = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x94a3b8, emissiveIntensity: 0.55, roughness: 0.18, metalness: 0.35 });
+      const matPants = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.58 });
+      const matPantsDark = new THREE.MeshStandardMaterial({ color: 0x111c33, roughness: 0.65 });
+      const matBoot = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.52 });
+      const matBootSole = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.85 });
+      const matGlove = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.58 });
+      const matSkin = new THREE.MeshStandardMaterial({ color: 0xebb78d, roughness: 0.48 });
+      const matBelt = new THREE.MeshStandardMaterial({ color: 0x26211e, roughness: 0.52 });
+      const matHardHat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.16, metalness: 0.16 });
+      const matKneePad = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42, metalness: 0.2 });
 
-      const rBand1 = new THREE.Mesh(new THREE.BoxGeometry(0.81, 0.1, 0.46), matReflective);
-      rBand1.position.y = 1.63;
-      const rBand2 = new THREE.Mesh(new THREE.BoxGeometry(0.81, 0.1, 0.46), matReflective);
-      rBand2.position.y = 1.32;
-      const rVertL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.78, 0.46), matReflective);
-      rVertL.position.set(-0.2, 1.54, 0);
-      const rVertR = rVertL.clone();
-      rVertR.position.x = 0.2;
-      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.83, 0.16, 0.48), matBelt);
-      belt.position.y = 1.02;
-      techBody.add(rBand1, rBand2, rVertL, rVertR, belt);
+      // Pelvis / Hips Group
+      const pelvis = new THREE.Group();
+      pelvis.position.y = 1.04;
+      techBody.add(pelvis);
 
-      // Head & Hard Hat
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 16), new THREE.MeshStandardMaterial({ color: 0xedb990, roughness: 0.55 }));
-      head.position.y = 2.18;
-      techBody.add(head);
+      const hipMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.255, 0.25, 20), matPants);
+      hipMesh.scale.set(1.06, 1, 0.78);
+      const beltMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.295, 0.295, 0.105, 20), matBelt);
+      beltMesh.position.y = 0.09;
+      beltMesh.scale.set(1.07, 1, 0.82);
 
-      const hatMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, metalness: 0.14 });
-      const hatDome = new THREE.Mesh(new THREE.SphereGeometry(0.31, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hatMat);
-      hatDome.position.y = 2.24;
-      const hatRidge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.46), hatMat);
-      hatRidge.position.y = 2.51;
-      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.045, 18), hatMat);
-      hatBrim.position.set(0, 2.24, -0.04);
-      const hatEmblem = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.13, 0.04), matLimbleGlow);
-      hatEmblem.position.set(0, 2.36, 0.3);
-      techBody.add(hatDome, hatRidge, hatBrim, hatEmblem);
+      // Detailed Utility Tool Belt Gear (Side Pouches + Industrial Radio + Whip Antenna + Carabiner)
+      const pouchL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.21, 0.19), matBelt);
+      pouchL.position.set(-0.31, 0.04, 0.02);
+      const pouchR = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.19, 0.17), matBelt);
+      pouchR.position.set(0.31, 0.05, 0.03);
 
-      function buildLeg(xOff) {
-        const lg = new THREE.Group();
-        lg.position.set(xOff, 0.96, 0);
-        const upper = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.48, 0.27), matDenim);
-        upper.position.y = -0.24;
-        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.32, 0.28), matOrangeSleeve);
-        cuff.position.y = -0.62;
-        const cuffStripe = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.08, 0.29), matJacket);
-        cuffStripe.position.y = -0.62;
-        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.2, 0.42), matBoot);
-        boot.position.set(0, -0.86, -0.06);
-        lg.add(upper, cuff, cuffStripe, boot);
-        return lg;
-      }
-      const leftLeg = buildLeg(-0.2);
-      const rightLeg = buildLeg(0.2);
-      techBody.add(leftLeg, rightLeg);
+      const radioGrp = new THREE.Group();
+      radioGrp.position.set(0.21, 0.1, 0.25);
+      const radioBody = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.08), matKneePad);
+      const radioAnt = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.28, 8), matKneePad);
+      radioAnt.position.set(0.03, 0.22, 0);
+      const radioLed = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), matLimbleGlow);
+      radioLed.position.set(-0.02, 0.08, 0.042);
+      radioGrp.add(radioBody, radioAnt, radioLed);
 
-      // Left Arm + Wrench
-      const leftArm = new THREE.Group();
-      leftArm.position.set(-0.52, 1.82, 0);
-      const lSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.66, 0.22), matOrangeSleeve);
-      lSleeve.position.y = -0.28;
-      const lCuff = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.1, 0.23), matReflective);
-      lCuff.position.y = -0.45;
-      leftArm.add(lSleeve, lCuff);
+      const carabiner = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 6, 12), matPipe);
+      carabiner.position.set(-0.18, 0.03, 0.25);
+      pelvis.add(hipMesh, beltMesh, pouchL, pouchR, radioGrp, carabiner);
 
-      const wrenchGroup = new THREE.Group();
-      wrenchGroup.position.set(-0.08, -0.62, -0.1);
-      const wShaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.68), matPipe);
-      const wJaw = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 8, 12, Math.PI * 1.45), matPipe);
-      wJaw.position.set(0, 0, -0.37);
-      wJaw.rotation.x = Math.PI / 2;
-      wrenchGroup.add(wShaft, wJaw);
-      leftArm.add(wrenchGroup);
-      techBody.add(leftArm);
+      // Upper Body / Chest Group
+      const upperBody = new THREE.Group();
+      upperBody.position.y = 0.15;
+      pelvis.add(upperBody);
 
-      // Right Arm + Ruggedized Mobile Phone showing LIMBLE GREEN LOGO!
-      const rightArm = new THREE.Group();
-      rightArm.position.set(0.52, 1.82, 0);
-      const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.66, 0.22), matOrangeSleeve);
-      rSleeve.position.set(0, -0.24, -0.1);
-      rSleeve.rotation.x = 0.5;
-      rightArm.add(rSleeve);
+      // Under-layer Navy Work Shirt Collar + Tapered Athletic Torso
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.21, 0.12, 16), matShirtNavy);
+      collar.position.y = 0.74;
+      const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.355, 0.265, 0.72, 22), matVest);
+      chest.position.y = 0.37;
+      chest.scale.set(1.08, 1, 0.72);
+      chest.castShadow = true;
 
-      const phoneScreenMat = new THREE.MeshBasicMaterial({ map: limblePhoneTex });
-      const phoneMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.44, 0.06),
-        [matDarkSteel, matDarkSteel, matDarkSteel, matDarkSteel, phoneScreenMat, phoneScreenMat]
+      // Dark Navy Vest Hem & Armhole Trim Piping
+      const vestHem = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.27, 0.055, 20), matVestTrim);
+      vestHem.position.y = 0.03;
+      vestHem.scale.set(1.09, 1, 0.74);
+
+      // ANSI Class-3 Reflective Horizontal Bands + Crisp X-Back Reflective Straps!
+      const refBand1 = new THREE.Mesh(new THREE.CylinderGeometry(0.338, 0.324, 0.082, 22), matReflective);
+      refBand1.position.y = 0.51;
+      refBand1.scale.set(1.1, 1, 0.745);
+      const refBand2 = new THREE.Mesh(new THREE.CylinderGeometry(0.302, 0.288, 0.082, 22), matReflective);
+      refBand2.position.y = 0.23;
+      refBand2.scale.set(1.1, 1, 0.745);
+
+      const xStrap1 = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.56, 0.025), matReflective);
+      xStrap1.position.set(0, 0.44, 0.245);
+      xStrap1.rotation.z = 0.52;
+      const xStrap2 = xStrap1.clone();
+      xStrap2.rotation.z = -0.52;
+      upperBody.add(collar, chest, vestHem, refBand1, refBand2, xStrap1, xStrap2);
+
+      // Sculpted Deltoid Shoulder Caps
+      const shL = new THREE.Mesh(new THREE.SphereGeometry(0.162, 16, 14), matJacketOrange);
+      shL.position.set(-0.39, 0.65, 0);
+      shL.scale.set(1, 0.92, 0.92);
+      const shR = shL.clone();
+      shR.position.x = 0.39;
+      upperBody.add(shL, shR);
+
+      // Neck, Sculpted Head, Ears & Pro Hard Hat with Rear Suspension Harness
+      const headGrp = new THREE.Group();
+      headGrp.position.y = 0.79;
+      upperBody.add(headGrp);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.125, 0.16, 14), matSkin);
+      neck.position.y = 0.06;
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.225, 20, 18), matSkin);
+      skull.position.y = 0.27;
+      skull.scale.set(0.95, 1.07, 1.0);
+
+      const earL = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), matSkin);
+      earL.position.set(-0.215, 0.26, 0);
+      earL.scale.set(0.55, 1.15, 0.85);
+      const earR = earL.clone();
+      earR.position.x = 0.215;
+
+      const hairBack = new THREE.Mesh(
+        new THREE.SphereGeometry(0.232, 18, 12, 0, Math.PI * 2, Math.PI * 0.4, Math.PI * 0.38),
+        new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.85 })
       );
-      phoneMesh.position.set(0.08, -0.34, -0.38);
-      phoneMesh.rotation.set(-0.24, -0.22, 0);
-      rightArm.add(phoneMesh);
-      techBody.add(rightArm);
+      hairBack.position.y = 0.27;
 
-      // Auto-PM Green Laser Scan Cone
+      // Contoured Hard Hat Shell + Ribbed Crown + Visor Brim + Rear Ratchet Harness
+      const hatDome = new THREE.Mesh(new THREE.SphereGeometry(0.282, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), matHardHat);
+      hatDome.position.y = 0.33;
+      const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.072, 0.46, 12), matHardHat);
+      hatCrown.rotation.x = Math.PI / 2;
+      hatCrown.position.y = 0.585;
+      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.33, 0.038, 22), matHardHat);
+      hatBrim.position.set(0, 0.33, -0.055);
+      const harnessBand = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.018, 8, 18, Math.PI), matKneePad);
+      harnessBand.position.set(0, 0.27, 0.04);
+      harnessBand.rotation.x = 0.32;
+      const ratchetKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.032, 12), matKneePad);
+      ratchetKnob.rotation.x = Math.PI / 2;
+      ratchetKnob.position.set(0, 0.24, 0.24);
+      const hatCog = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 8), matLimbleGlow);
+      hatCog.rotation.x = Math.PI / 2;
+      hatCog.position.set(0, 0.45, 0.272);
+      headGrp.add(neck, skull, earL, earR, hairBack, hatDome, hatCrown, hatBrim, harnessBand, ratchetKnob, hatCog);
+
+      // Articulated 2-Segment Arms (Shoulder -> Upper Arm -> Elbow Pad -> Forearm -> Glove + Thumb)
+      function buildArticulatedArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.405, 0.64, 0);
+
+        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.094, 0.36, 14), matJacketOrange);
+        upperArm.position.y = -0.18;
+        shoulder.add(upperArm);
+
+        const elbow = new THREE.Group();
+        elbow.position.y = -0.36;
+        const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.096, 14, 12), matJacketOrange);
+        const elbowPad = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), matKneePad);
+        elbowPad.position.set(0, 0, 0.062);
+        elbowPad.scale.set(0.95, 1.1, 0.55);
+        elbow.add(elbowJoint, elbowPad);
+
+        const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.074, 0.34, 14), matJacketOrange);
+        forearm.position.y = -0.17;
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.082, 0.068, 14), matReflective);
+        cuff.position.y = -0.24;
+        const wristCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.076, 0.045, 12), matGlove);
+        wristCuff.position.y = -0.32;
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.084, 14, 12), matGlove);
+        hand.scale.set(0.88, 1.08, 1.05);
+        hand.position.y = -0.38;
+        const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.08, 8), matGlove);
+        thumb.position.set(-side * 0.065, -0.37, -0.04);
+        thumb.rotation.z = side * 0.55;
+        elbow.add(forearm, cuff, wristCuff, hand, thumb);
+        shoulder.add(elbow);
+
+        return { shoulder, elbow, hand };
+      }
+
+      const leftArm = buildArticulatedArm(-1);
+      const rightArm = buildArticulatedArm(1);
+      upperBody.add(leftArm.shoulder, rightArm.shoulder);
+
+      // Detailed Combination Wrench in Left Hand
+      const wrenchGroup = new THREE.Group();
+      wrenchGroup.position.set(-0.02, -0.4, -0.12);
+      const wShaft = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.032, 0.64), matPipe);
+      const wJaw = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.038, 8, 14, Math.PI * 1.45), matPipe);
+      wJaw.position.set(0, 0, -0.36);
+      wJaw.rotation.x = Math.PI / 2;
+      const wRing = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.028, 8, 14), matPipe);
+      wRing.position.set(0, 0, 0.34);
+      wRing.rotation.x = Math.PI / 2;
+      wrenchGroup.add(wShaft, wJaw, wRing);
+      leftArm.elbow.add(wrenchGroup);
+
+      // Ruggedized Bumper-Case Limble Mobile Phone in Right Hand (with Limble Cog UI!)
+      const phoneGrp = new THREE.Group();
+      phoneGrp.position.set(0.05, -0.39, -0.17);
+      phoneGrp.rotation.set(-0.52, -0.18, 0);
+      const phoneCase = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.42, 0.062), matKneePad);
+      const phoneBumper = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.435, 0.044), matYellowRail);
+      const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.36), new THREE.MeshBasicMaterial({ map: limblePhoneTex }));
+      phoneScreen.position.z = 0.034;
+      const phoneScreenBack = phoneScreen.clone();
+      phoneScreenBack.position.z = -0.034;
+      phoneScreenBack.rotation.y = Math.PI;
+      phoneGrp.add(phoneCase, phoneBumper, phoneScreen, phoneScreenBack);
+      rightArm.elbow.add(phoneGrp);
+
+      // Articulated 3-Segment Legs (Hip -> Cargo Thigh -> Knee Pad -> Shin -> Ankle -> Steel-Toe Boot)
+      function buildArticulatedLeg(side) {
+        const hip = new THREE.Group();
+        hip.position.set(side * 0.165, -0.06, 0);
+
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.138, 0.112, 0.47, 16), matPants);
+        thigh.position.y = -0.235;
+        thigh.castShadow = true;
+        // Side cargo pocket
+        const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.17, 0.14), matPantsDark);
+        pocket.position.set(side * 0.12, -0.22, 0.01);
+        hip.add(thigh, pocket);
+
+        const knee = new THREE.Group();
+        knee.position.y = -0.47;
+        const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.112, 14, 12), matPants);
+        // Molded Industrial Knee Pad + Rear Strap
+        const kneePad = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), matKneePad);
+        kneePad.position.set(0, 0, -0.065);
+        kneePad.scale.set(0.95, 1.15, 0.6);
+        const kneeStrap = new THREE.Mesh(new THREE.CylinderGeometry(0.114, 0.114, 0.045, 14), matKneePad);
+        knee.add(kneeCap, kneePad, kneeStrap);
+
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.088, 0.4, 16), matJacketOrange);
+        shin.position.y = -0.2;
+        const shinStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.104, 0.098, 0.072, 16), matReflective);
+        shinStripe.position.y = -0.21;
+        knee.add(shin, shinStripe);
+
+        // Articulated Ankle + Sculpted Steel-Toe Work Boot
+        const ankle = new THREE.Group();
+        ankle.position.y = -0.41;
+        const bootCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.098, 0.11, 14), matBoot);
+        bootCollar.position.y = -0.02;
+        const bootUpper = new THREE.Mesh(new THREE.SphereGeometry(0.104, 14, 12), matBoot);
+        bootUpper.scale.set(0.96, 0.72, 1.58);
+        bootUpper.position.set(0, -0.08, -0.085);
+        const bootSole = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.055, 0.35), matBootSole);
+        bootSole.position.set(0, -0.135, -0.075);
+        ankle.add(bootCollar, bootUpper, bootSole);
+        knee.add(ankle);
+
+        hip.add(knee);
+        return { hip, knee, ankle };
+      }
+
+      const leftLeg = buildArticulatedLeg(-1);
+      const rightLeg = buildArticulatedLeg(1);
+      pelvis.add(leftLeg.hip, rightLeg.hip);
+
+      // Auto-PM Green Scan Cone
       const scanCone = new THREE.Mesh(
         new THREE.ConeGeometry(1.15, 3.8, 14, 1, true),
         new THREE.MeshBasicMaterial({ color: 0xbaff42, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
@@ -1357,7 +1666,7 @@
       techRig.add(overdriveRing);
 
       // =========================================================================
-      // ENVIRONMENT BUILDER
+      // ENVIRONMENT BUILDER (REPRESENTATIVE MULTI-LAYERED BACKGROUNDS!)
       // =========================================================================
       function clearGroup(grp) {
         while (grp.children.length > 0) grp.remove(grp.children[0]);
@@ -1368,36 +1677,16 @@
         rackSegments.length = 0;
 
         const fac = FACILITIES[facilityId];
-        scene.fog = new THREE.FogExp2(fac.fogColor, 0.0108);
+        scene.fog = new THREE.FogExp2(fac.fogColor, facilityId === 'refinery' ? 0.0085 : 0.0102);
         hemiLight.color.setHex(fac.hemiSky);
         hemiLight.groundColor.setHex(fac.hemiGround);
         sunLight.color.setHex(fac.sunColor);
-
-        // Rich Gradient Sky Dome
-        const skyDome = new THREE.Mesh(
-          new THREE.SphereGeometry(175, 24, 16),
-          new THREE.MeshBasicMaterial({
-            map: makeSkyTexture(fac.skyTop, fac.skyMid, fac.skyHorizon),
-            side: THREE.BackSide,
-            fog: false
-          })
-        );
-        envGroup.add(skyDome);
 
         // Main Elevated Catwalk Deck
         const deck = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.35, 230), matCatwalk);
         deck.position.set(0, -0.175, -90);
         deck.receiveShadow = true;
         envGroup.add(deck);
-
-        // Lower Yard
-        const yard = new THREE.Mesh(
-          new THREE.PlaneGeometry(250, 260),
-          new THREE.MeshStandardMaterial({ color: 0x141d2e, roughness: 0.92 })
-        );
-        yard.rotation.x = -Math.PI / 2;
-        yard.position.set(0, -4.5, -90);
-        envGroup.add(yard);
 
         // Continuous Yellow Handrails & Side Pipelines
         [-3.82, 3.82].forEach((rx) => {
@@ -1421,6 +1710,33 @@
         });
 
         if (facilityId === 'refinery') {
+          // 1. 360° Panoramic Refinery Dusk Skyline Dome (rich towers, tanks, cooling plumes & lights!)
+          const panoCylinder = new THREE.Mesh(
+            new THREE.CylinderGeometry(155, 155, 118, 40, 1, true),
+            new THREE.MeshBasicMaterial({ map: refineryPanoTex, side: THREE.BackSide, fog: false })
+          );
+          panoCylinder.position.set(0, 26, -35);
+          envGroup.add(panoCylinder);
+
+          // Upper zenith sky cap
+          const skyCap = new THREE.Mesh(
+            new THREE.CircleGeometry(160, 32),
+            new THREE.MeshBasicMaterial({ color: 0x0b1834, side: THREE.BackSide, fog: false })
+          );
+          skyCap.rotation.x = -Math.PI / 2;
+          skyCap.position.set(0, 84, -35);
+          envGroup.add(skyCap);
+
+          // Industrial Yard Ground beneath elevated catwalk
+          const yard = new THREE.Mesh(
+            new THREE.PlaneGeometry(310, 300),
+            new THREE.MeshStandardMaterial({ color: 0x161f30, roughness: 0.92 })
+          );
+          yard.rotation.x = -Math.PI / 2;
+          yard.position.set(0, -4.5, -90);
+          envGroup.add(yard);
+
+          // Overhead Refinery Pipe Bundle
           const overheadPipes = [
             { x: -3.2, y: 6.45, r: 0.34, mat: matPipe },
             { x: -2.25, y: 6.55, r: 0.26, mat: matRustPipe },
@@ -1439,7 +1755,7 @@
 
           // Distant Refinery Flare Stack & Red-White Smokestack
           const flareGrp = new THREE.Group();
-          flareGrp.position.set(-20, -4.5, -125);
+          flareGrp.position.set(-22, -4.5, -120);
           const lattice = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.35, 42, 8), matDarkSteel);
           lattice.position.y = 21;
           const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(2.4, 7.8, 10), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
@@ -1454,9 +1770,45 @@
             new THREE.CylinderGeometry(0.95, 1.45, 36, 12),
             new THREE.MeshStandardMaterial({ map: smokeStackTex, roughness: 0.6 })
           );
-          stack.position.set(19, 13.5, -118);
+          stack.position.set(21, 13.5, -114);
           envGroup.add(stack);
         } else {
+          // MANUFACTURING PLANT: Full Enclosed High-Bay Industrial Factory Interior!
+          const wallMat = new THREE.MeshStandardMaterial({ map: factoryWallTex, roughness: 0.72, metalness: 0.22 });
+
+          // Left & Right Corrugated Warehouse Walls with Clerestory Windows & Banners
+          const wallL = new THREE.Mesh(new THREE.PlaneGeometry(240, 22), wallMat);
+          wallL.rotation.y = Math.PI / 2;
+          wallL.position.set(-21, 7.2, -90);
+          const wallR = new THREE.Mesh(new THREE.PlaneGeometry(240, 22), wallMat);
+          wallR.rotation.y = -Math.PI / 2;
+          wallR.position.set(21, 7.2, -90);
+          envGroup.add(wallL, wallR);
+
+          // Factory Ceiling Roof Deck
+          const ceiling = new THREE.Mesh(
+            new THREE.PlaneGeometry(44, 240),
+            new THREE.MeshStandardMaterial({ color: 0x0f1a30, roughness: 0.85 })
+          );
+          ceiling.rotation.x = Math.PI / 2;
+          ceiling.position.set(0, 17.5, -90);
+          envGroup.add(ceiling);
+
+          // Distant End-of-Plant Back Wall with Illuminated Loading Bay Doors
+          const endWall = new THREE.Mesh(new THREE.PlaneGeometry(44, 22), wallMat);
+          endWall.position.set(0, 7.2, -165);
+          envGroup.add(endWall);
+
+          // Factory Concrete Floor
+          const factoryFloor = new THREE.Mesh(
+            new THREE.PlaneGeometry(44, 240),
+            new THREE.MeshStandardMaterial({ color: 0x243044, roughness: 0.75, metalness: 0.15 })
+          );
+          factoryFloor.rotation.x = -Math.PI / 2;
+          factoryFloor.position.set(0, -3.4, -90);
+          envGroup.add(factoryFloor);
+
+          // Overhead Yellow Bridge Crane Rails
           [-4.2, 4.2].forEach((cx) => {
             const rail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.7, 230), matYellowRail);
             rail.position.set(cx, 6.4, -90);
@@ -1505,6 +1857,7 @@
 
         if (facilityId === 'refinery') {
           if (idx % 2 === 0) {
+            // Near-left horizontal heat exchanger
             const plat = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.25, 6.2), matDarkSteel);
             plat.position.set(-8.6, -0.35, -3);
             const vessel = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 4.6, 16), matTank);
@@ -1517,6 +1870,13 @@
             const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), matWarmLight);
             lamp.position.set(-5.6, 3.6, -2.5);
             g.add(plat, vessel, capL, wheel, lamp);
+
+            // Mid-distance refinery tank farm & pipe bridge behind left equipment!
+            const farTankL = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 10, 16), matTank);
+            farTankL.position.set(-24, 0.5, -4);
+            const farPipeBridge = new THREE.Mesh(new THREE.BoxGeometry(16, 0.7, 1.1), matDarkSteel);
+            farPipeBridge.position.set(-16, 6.5, -2);
+            g.add(farTankL, farPipeBridge);
           } else {
             const col = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 19, 16), matTank);
             col.position.set(-10.5, 5.0, -2);
@@ -1530,6 +1890,11 @@
             const light = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), matAmberGlow);
             light.position.set(-8.6, 7.2, -1);
             g.add(col, dome, ring1, ring2, light);
+
+            // Mid-distance cracking column on far left
+            const farCol = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 24, 14), matDarkSteel);
+            farCol.position.set(-27, 7.5, -5);
+            g.add(farCol);
           }
 
           if (idx % 2 === 0) {
@@ -1543,6 +1908,11 @@
             const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), matWarmLight);
             lamp.position.set(6.8, 3.2, -3.5);
             g.add(tank, roof, rail, lamp);
+
+            // Mid-distance spherical pressure tank behind right equipment!
+            const sphereTank = new THREE.Mesh(new THREE.SphereGeometry(4.4, 16, 12), matTank);
+            sphereTank.position.set(25, 1.8, -5);
+            g.add(sphereTank);
           } else {
             const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.65, 18, 14), matTank);
             tower.position.set(11.5, 4.5, -3);
@@ -1552,17 +1922,39 @@
             const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), matAmberGlow);
             lamp.position.set(9.7, 9.2, -2);
             g.add(tower, ring, lamp);
+
+            const farTankR = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 12, 14), matDarkSteel);
+            farTankR.position.set(26, 1.5, -4);
+            g.add(farTankR);
           }
         } else {
-          [-9.2, 9.2].forEach((mx, sideIdx) => {
-            const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.4, 5.2), matTank);
-            base.position.set(mx, 1.2, -3);
+          // MANUFACTURING PLANT: Overhead Roof Trusses + High-Bay Lights + Flanking CNC/Robots + Pallet Racks!
+          const roofTruss = new THREE.Mesh(new THREE.BoxGeometry(42, 0.6, 0.5), matDarkSteel);
+          roofTruss.position.set(0, 14.5, 0);
+          g.add(roofTruss);
+
+          [-11, 0, 11].forEach((lx) => {
+            const bayLight = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 0.6), matWarmLight);
+            bayLight.position.set(lx, 14.1, 0);
+            g.add(bayLight);
+          });
+
+          [-9.4, 9.4].forEach((mx, sideIdx) => {
+            const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 5.2), matTank);
+            base.position.set(mx, -1.5, -3);
             const screen = new THREE.Mesh(
               new THREE.BoxGeometry(0.18, 1.1, 1.8),
               new THREE.MeshBasicMaterial({ color: (idx + sideIdx) % 2 === 0 ? 0x3898ec : 0xbaff42 })
             );
-            screen.position.set(mx + (mx < 0 ? 2.15 : -2.15), 1.8, -2.5);
+            screen.position.set(mx + (mx < 0 ? 2.15 : -2.15), -0.9, -2.5);
             g.add(base, screen);
+
+            // Tall pallet rack bay behind CNC machine against warehouse wall
+            const rack = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.6, 6.2), matDarkSteel);
+            rack.position.set(mx + (mx < 0 ? -7.2 : 7.2), 0.5, -3);
+            const pallet = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 4.4), matRustPipe);
+            pallet.position.set(mx + (mx < 0 ? -7.2 : 7.2), 1.6, -3);
+            g.add(rack, pallet);
           });
         }
 
@@ -1570,13 +1962,11 @@
       }
 
       // =========================================================================
-      // COLLECTIBLES, OBSTACLES & LIMBLE GREEN LOGO PM SCANNER GATES
+      // COLLECTIBLES, OBSTACLES & LIMBLE COG PM SCANNER GATES
       // =========================================================================
       const boltGeo = new THREE.TorusGeometry(0.42, 0.18, 6, 6);
 
-      function createGoldenBoltMesh() {
-        return new THREE.Mesh(boltGeo, matGoldBolt);
-      }
+      function createGoldenBoltMesh() { return new THREE.Mesh(boltGeo, matGoldBolt); }
 
       function createBarricadeMesh() {
         const g = new THREE.Group();
@@ -1631,44 +2021,48 @@
         return g;
       }
 
-      function createLimblePmScannerMesh() {
-        // Upgraded PM Scanner Gate displaying the Limble Logo in Limble Green (#BAFF42)!
+      function createLimbleCogGateMesh() {
+        // PM Scanner Gate featuring the glowing 3D LIMBLE COG LOGO in #BAFF42!
         const g = new THREE.Group();
 
-        // Glowing green floor scan pad
         const pad = new THREE.Mesh(
           new THREE.PlaneGeometry(2.05, 4.2),
-          new THREE.MeshBasicMaterial({ color: 0xbaff42, transparent: true, opacity: 0.26, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: 0xbaff42, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
         );
         pad.rotation.x = -Math.PI / 2;
         pad.position.y = 0.05;
 
-        // Sleek Scanner Portal Frame in Limble Green
         const archMat = new THREE.MeshBasicMaterial({ color: 0xbaff42, transparent: true, opacity: 0.9 });
-        const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.75, 0.11), archMat);
-        pillarL.position.set(-0.98, 1.375, 0);
+        const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.78, 0.11), archMat);
+        pillarL.position.set(-0.98, 1.39, 0);
         const pillarR = pillarL.clone();
         pillarR.position.x = 0.98;
         const topBeam = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.14, 0.14), archMat);
-        topBeam.position.set(0, 2.75, 0);
+        topBeam.position.set(0, 2.78, 0);
 
-        // Floating, Rotating Limble Green Logo Hologram Badge right inside the PM scanner!
-        const badgeMat = new THREE.MeshBasicMaterial({ map: limbleLogoTex, side: THREE.DoubleSide });
-        const logoBadge = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.12, 0.08), [
-          matLimbleGlow, matLimbleGlow, matLimbleGlow, matLimbleGlow, badgeMat, badgeMat
-        ]);
-        logoBadge.position.set(0, 1.55, 0);
-        logoBadge.name = 'limbleBadge';
+        // 3D Sculpted Limble Cog Logo spinning inside the gate!
+        const cogGrp = new THREE.Group();
+        cogGrp.position.set(0, 1.55, 0);
+        cogGrp.name = 'limbleCog';
 
-        g.add(pad, pillarL, pillarR, topBeam, logoBadge);
+        const cogMesh = new THREE.Mesh(limbleCogGeo, matLimbleCog);
+        const innerHub = new THREE.Mesh(
+          new THREE.TorusGeometry(0.26, 0.045, 8, 18),
+          new THREE.MeshBasicMaterial({ color: 0x040723 })
+        );
+        const centerDot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 14), matLimbleGlow);
+        centerDot.rotation.x = Math.PI / 2;
+        cogGrp.add(cogMesh, innerHub, centerDot);
+
+        g.add(pad, pillarL, pillarR, topBeam, cogGrp);
         return g;
       }
 
       // =========================================================================
-      // GAME STATE (ONE COLLISION ENDS THE RUN!)
+      // GAME STATE (ONE COLLISION ENDS THE RUN)
       // =========================================================================
       const state = {
-        mode: 'MENU', // MENU | PLAYING | PAUSED | GAMEOVER
+        mode: 'MENU',
         facilityId: 'refinery',
         rafId: null,
         lastTs: 0,
@@ -1691,7 +2085,12 @@
           onGround: true,
           slideTimer: 0,
           pmAnimTimer: 0,
-          stride: 0
+          stride: 0,
+          jumpBuffer: 0,
+          coyoteTimer: 0,
+          duckQueued: false,
+          landSquash: 0,
+          slideDustTimer: 0
         },
         obstacles: [],
         pmZones: [],
@@ -1745,6 +2144,11 @@
         state.tech.slideTimer = 0;
         state.tech.pmAnimTimer = 0;
         state.tech.stride = 0;
+        state.tech.jumpBuffer = 0;
+        state.tech.coyoteTimer = 0;
+        state.tech.duckQueued = false;
+        state.tech.landSquash = 0;
+        state.tech.slideDustTimer = 0;
 
         techRig.position.set(0, 0, 0);
         techBody.scale.set(1, 1, 1);
@@ -1851,7 +2255,7 @@
         }
 
         if (Math.random() < 0.48) {
-          const pmMesh = createLimblePmScannerMesh();
+          const pmMesh = createLimbleCogGateMesh();
           pmMesh.position.set(LANES[openLane], 0, z);
           dynamicGroup.add(pmMesh);
           const taskName = fac.pmNames[Math.floor(Math.random() * fac.pmNames.length)];
@@ -1880,28 +2284,171 @@
         }
       }
 
+      function executeJump() {
+        state.tech.vy = 12.6;
+        state.tech.onGround = false;
+        state.tech.slideTimer = 0;
+        state.tech.duckQueued = false;
+        state.tech.jumpBuffer = 0;
+        state.tech.coyoteTimer = 0;
+        state.tech.landSquash = -0.22; // Crisp stretch on launch
+        sfx.jump();
+        burstParticles(state.tech.x, 0.14, 0.2, 0xcbd5e1, 7, 2.5);
+      }
+
       function doJump() {
         if (state.mode !== 'PLAYING') return;
         sfx.init();
-        if (state.tech.onGround) {
-          state.tech.vy = 11.8;
-          state.tech.onGround = false;
-          state.tech.slideTimer = 0;
-          sfx.jump();
-          burstParticles(state.tech.x, 0.15, 0.2, 0xcbd5e1, 6, 2.2);
+        if (state.tech.onGround || state.tech.coyoteTimer > 0) {
+          executeJump();
+        } else {
+          // Buffer jump input so tapping just before landing triggers immediately!
+          state.tech.jumpBuffer = 0.16;
         }
       }
 
       function doSlide() {
         if (state.mode !== 'PLAYING') return;
         sfx.init();
-        if (!state.tech.onGround) state.tech.vy = Math.min(state.tech.vy, -13.5);
-        state.tech.slideTimer = 0.56;
-        sfx.slide();
+        if (!state.tech.onGround) {
+          // Fast-fall dive straight into a seamless power-slide on touchdown!
+          state.tech.vy = Math.min(state.tech.vy, -21);
+          state.tech.duckQueued = true;
+          state.tech.jumpBuffer = 0;
+          sfx.slide();
+        } else {
+          state.tech.slideTimer = 0.64;
+          state.tech.jumpBuffer = 0;
+          sfx.slide();
+          burstParticles(state.tech.x, 0.12, 0.35, 0xfacc15, 6, 2.2);
+        }
       }
 
       // =========================================================================
-      // UPDATE PARTICLES & ANIMATED MENU CAMERA
+      // DAMPED POSE-BLENDING BIOMECHANICAL ANIMATOR
+      // =========================================================================
+      function damp(cur, target, speed, dt) {
+        return cur + (target - cur) * (1 - Math.exp(-speed * dt));
+      }
+
+      function animateTechnician(dt, stridePhase, isOnGround, isSliding, pmAnimTimer, lateralVel, vy, landSquash) {
+        let pY = 1.04, pRx = 0.15, pRy = 0, pRz = 0;
+        let uRy = 0, uRx = 0, hRy = 0, hRx = 0;
+        let lHip = 0, lKnee = 0.1, lAnk = 0;
+        let rHip = 0, rKnee = 0.1, rAnk = 0;
+        let lSh = 0, lElb = -0.8, rSh = -0.4, rElb = -1.0;
+
+        if (isSliding) {
+          // Low, sleek baseball-style power-slide / athletic duck
+          pY = 0.5;
+          pRx = -0.52;
+          pRy = 0.24;
+          pRz = -0.08;
+          uRy = -0.14;
+          uRx = 0.28;
+          hRx = 0.22;
+          lHip = -1.32;
+          lKnee = 0.18;
+          lAnk = 0.35;
+          rHip = 0.42;
+          rKnee = 1.55;
+          rAnk = -0.25;
+          lSh = -0.35;
+          lElb = -0.95;
+          rSh = -0.88;
+          rElb = -0.85;
+        } else if (!isOnGround) {
+          // Dynamic velocity-driven mid-air jump arc (launch rise -> apex tuck -> landing reach)
+          const airFactor = Math.max(-1, Math.min(1, vy / 12.6));
+          pY = 1.06;
+          pRx = 0.08 - airFactor * 0.14;
+          pRy = 0.08;
+          uRy = -0.08;
+          hRx = airFactor * 0.1;
+          lHip = -0.95 - airFactor * 0.22;
+          lKnee = 1.28 + airFactor * 0.18;
+          lAnk = 0.35;
+          rHip = 0.35 - airFactor * 0.25;
+          rKnee = 0.92 - airFactor * 0.18;
+          rAnk = 0.2;
+          lSh = -1.05 - airFactor * 0.25;
+          lElb = -0.78;
+          rSh = -0.85 - airFactor * 0.15;
+          rElb = -0.92;
+        } else {
+          // Fluid athletic sprint cycle with landing absorption squash!
+          const s = Math.sin(stridePhase);
+          const c = Math.cos(stridePhase);
+          const squashOffset = Math.max(0, landSquash) * 0.26;
+
+          pY = 1.04 + Math.abs(s) * 0.095 - squashOffset;
+          pRx = 0.16 + squashOffset * 0.65;
+          pRz = s * 0.06;
+          pRy = s * 0.13;
+
+          uRy = -s * 0.2;
+          uRx = 0.05;
+          hRy = s * 0.08; // Head stabilizes forward while shoulders twist!
+          hRx = -0.1;
+
+          // Left Leg: hip swing + knee lift/kick + ankle toe-off
+          lHip = s * 0.88;
+          lKnee = Math.max(0.1, -c * 1.02 + 0.45) + squashOffset * 1.1;
+          lAnk = -s * 0.32 + Math.max(0, c) * 0.25;
+
+          // Right Leg: opposite phase
+          rHip = -s * 0.88;
+          rKnee = Math.max(0.1, c * 1.02 + 0.45) + squashOffset * 1.1;
+          rAnk = s * 0.32 + Math.max(0, -c) * 0.25;
+
+          // Left Arm (Wrench)
+          if (pmAnimTimer > 0) {
+            lSh = -1.42;
+            lElb = -0.58;
+          } else {
+            lSh = -s * 0.72;
+            lElb = -0.88 - Math.max(0, -s) * 0.38;
+          }
+
+          // Right Arm (Limble Mobile Scanner)
+          if (pmAnimTimer > 0) {
+            rSh = -1.2;
+            rElb = -0.52;
+          } else {
+            rSh = -0.44 + s * 0.26;
+            rElb = -1.08;
+          }
+        }
+
+        const blend = isSliding ? 20 : (!isOnGround ? 15 : 22);
+        pelvis.position.y = damp(pelvis.position.y, pY, blend, dt);
+        pelvis.rotation.x = damp(pelvis.rotation.x, pRx, blend, dt);
+        pelvis.rotation.y = damp(pelvis.rotation.y, pRy, blend, dt);
+        pelvis.rotation.z = damp(pelvis.rotation.z, pRz, blend, dt);
+
+        upperBody.rotation.y = damp(upperBody.rotation.y, uRy, blend, dt);
+        upperBody.rotation.x = damp(upperBody.rotation.x, uRx, blend, dt);
+        headGrp.rotation.y = damp(headGrp.rotation.y, hRy, blend, dt);
+        headGrp.rotation.x = damp(headGrp.rotation.x, hRx, blend, dt);
+
+        techBody.rotation.z = damp(techBody.rotation.z, lateralVel * -0.15, 16, dt);
+
+        leftLeg.hip.rotation.x = damp(leftLeg.hip.rotation.x, lHip, blend, dt);
+        leftLeg.knee.rotation.x = damp(leftLeg.knee.rotation.x, lKnee, blend, dt);
+        leftLeg.ankle.rotation.x = damp(leftLeg.ankle.rotation.x, lAnk, blend, dt);
+
+        rightLeg.hip.rotation.x = damp(rightLeg.hip.rotation.x, rHip, blend, dt);
+        rightLeg.knee.rotation.x = damp(rightLeg.knee.rotation.x, rKnee, blend, dt);
+        rightLeg.ankle.rotation.x = damp(rightLeg.ankle.rotation.x, rAnk, blend, dt);
+
+        leftArm.shoulder.rotation.x = damp(leftArm.shoulder.rotation.x, lSh, blend, dt);
+        leftArm.elbow.rotation.x = damp(leftArm.elbow.rotation.x, lElb, blend, dt);
+        rightArm.shoulder.rotation.x = damp(rightArm.shoulder.rotation.x, rSh, blend, dt);
+        rightArm.elbow.rotation.x = damp(rightArm.elbow.rotation.x, rElb, blend, dt);
+      }
+
+      // =========================================================================
+      // UPDATE PARTICLES & MENU PREVIEW
       // =========================================================================
       function updateParticles(dt) {
         for (let i = particles.length - 1; i >= 0; i--) {
@@ -1937,18 +2484,12 @@
           flare.scale.set(fScale, 0.9 + Math.cos(state.menuTime * 10) * 0.16, fScale);
         }
 
-        // Idle heroic jog & gentle cinematic camera sway on title screen!
-        const sw = Math.sin(state.menuTime * 7.5) * 0.55;
-        leftLeg.rotation.x = sw;
-        rightLeg.rotation.x = -sw;
-        leftArm.rotation.x = -sw * 0.45;
-        rightArm.rotation.x = -0.3 + sw * 0.2;
-        techRig.position.set(0, Math.abs(Math.sin(state.menuTime * 7.5)) * 0.08, 0);
-        techBody.rotation.x = 0.08;
+        techRig.position.set(0, 0, 0);
+        animateTechnician(dt, state.menuTime * 8.2, true, false, 0, 0, 0, 0);
 
         camera.fov = 55;
         camera.updateProjectionMatrix();
-        camera.position.set(Math.sin(state.menuTime * 0.45) * 1.35, 3.85 + Math.cos(state.menuTime * 0.35) * 0.2, 6.4);
+        camera.position.set(Math.sin(state.menuTime * 0.45) * 1.4, 3.85 + Math.cos(state.menuTime * 0.35) * 0.18, 6.3);
         camera.lookAt(0, 2.0, -16);
       }
 
@@ -1964,7 +2505,6 @@
         const dz = state.speed * dt;
         catwalkTex.offset.y -= dz * 0.095;
 
-        // Overdrive
         const isOverdrive = state.overdriveTimer > 0;
         if (isOverdrive) {
           state.overdriveTimer = Math.max(0, state.overdriveTimer - dt);
@@ -1973,18 +2513,15 @@
         overdriveRing.visible = isOverdrive;
         if (isOverdrive) overdriveRing.rotation.z += dt * 6;
 
-        // Dynamic speed FOV (modern runner feel!)
         const targetFov = 56 + ((state.speed - 22) / 19) * 6 + (isOverdrive ? 4 : 0);
         camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
         camera.updateProjectionMatrix();
 
-        // Facility Revenue Ticker
         const effectiveMult = state.multiplier * (isOverdrive ? 2 : 1);
         const currentRate = fac.baseRate * effectiveMult;
         if (currentRate > state.peakRate) state.peakRate = currentRate;
         state.revenue += currentRate * dt;
 
-        // Recycle Pipe Racks
         for (let i = 0; i < rackSegments.length; i++) {
           rackSegments[i].position.z += dz;
           if (rackSegments[i].position.z > 15) rackSegments[i].position.z -= RACK_COUNT * RACK_SPACING;
@@ -1996,42 +2533,56 @@
           flare.scale.set(fScale, 0.9 + Math.cos(state.elapsed * 12) * 0.16, fScale);
         }
 
-        // Technician Movement & Polish
+        // Technician physics & articulated animation
         const t = state.tech;
         const targetX = LANES[t.lane];
-        t.x += (targetX - t.x) * Math.min(1, dt * 17);
-        t.stride += dt * (state.speed * 0.64);
+        const lateralDelta = targetX - t.x;
+        t.x += lateralDelta * Math.min(1, dt * 17);
+        t.stride += dt * (state.speed * 0.62);
 
         if (t.slideTimer > 0) t.slideTimer = Math.max(0, t.slideTimer - dt);
         if (t.pmAnimTimer > 0) t.pmAnimTimer = Math.max(0, t.pmAnimTimer - dt);
+        if (t.jumpBuffer > 0) t.jumpBuffer = Math.max(0, t.jumpBuffer - dt);
+        if (t.landSquash > 0) t.landSquash = Math.max(0, t.landSquash - dt * 4.5);
+        else if (t.landSquash < 0) t.landSquash = Math.min(0, t.landSquash + dt * 5.0);
 
         if (!t.onGround) {
-          t.vy -= 30 * dt;
+          if (t.coyoteTimer > 0) t.coyoteTimer = Math.max(0, t.coyoteTimer - dt);
+          t.vy -= 32.5 * dt;
           t.y += t.vy * dt;
           if (t.y <= 0) {
             t.y = 0;
             t.vy = 0;
             t.onGround = true;
+            t.landSquash = 0.85;
+            burstParticles(t.x, 0.1, 0.15, 0x94a3b8, 5, 2.0);
+            if (t.duckQueued) {
+              t.duckQueued = false;
+              t.slideTimer = 0.64;
+              burstParticles(t.x, 0.12, 0.35, 0xfacc15, 7, 2.4);
+            } else if (t.jumpBuffer > 0) {
+              executeJump();
+            }
+          }
+        } else {
+          t.coyoteTimer = 0.09;
+        }
+
+        const isSliding = t.slideTimer > 0 && t.onGround;
+        if (isSliding) {
+          t.slideDustTimer -= dt;
+          if (t.slideDustTimer <= 0) {
+            t.slideDustTimer = 0.075;
+            burstParticles(t.x, 0.1, 0.4, 0xcbd5e1, 2, 1.4);
           }
         }
 
-        const bob = t.onGround && t.slideTimer <= 0 ? Math.abs(Math.sin(t.stride)) * 0.11 : 0;
-        techRig.position.set(t.x, t.y + bob, 0);
-        shadowDisc.position.y = -t.y - bob + 0.03;
+        techRig.position.set(t.x, t.y, 0);
+        shadowDisc.position.y = -t.y + 0.03;
         const sScale = Math.max(0.42, 1 - t.y * 0.22);
         shadowDisc.scale.set(sScale, sScale, 1);
 
-        const isSliding = t.slideTimer > 0 && t.onGround;
-        const targetScaleY = isSliding ? 0.48 : 1.0;
-        techBody.scale.y += (targetScaleY - techBody.scale.y) * Math.min(1, dt * 18);
-        techBody.rotation.z = (targetX - t.x) * -0.13;
-        techBody.rotation.x = isSliding ? -0.35 : 0.12;
-
-        const swing = t.onGround ? Math.sin(t.stride) * 0.78 : 0.5;
-        leftLeg.rotation.x = swing;
-        rightLeg.rotation.x = -swing;
-        leftArm.rotation.x = t.pmAnimTimer > 0 ? -1.35 : -swing * 0.58;
-        rightArm.rotation.x = t.pmAnimTimer > 0 ? -0.95 : -0.3 + swing * 0.25;
+        animateTechnician(dt, t.stride, t.onGround, isSliding, t.pmAnimTimer, lateralDelta, t.vy, t.landSquash);
         scanCone.visible = t.pmAnimTimer > 0;
 
         // Smooth Follow Camera
@@ -2053,16 +2604,17 @@
           state.nextWaveDist = Math.max(17, 24 - state.elapsed * 0.05) + Math.random() * 5;
         }
 
-        // Update Limble Green Logo PM Scanner Gates
+        // Update Limble Cog PM Scanner Gates
         for (let i = state.pmZones.length - 1; i >= 0; i--) {
           const pm = state.pmZones[i];
           pm.z += dz;
           pm.mesh.position.z = pm.z;
 
-          const badge = pm.mesh.getObjectByName('limbleBadge');
-          if (badge) {
-            badge.rotation.y += dt * 2.6;
-            badge.position.y = 1.55 + Math.sin(state.elapsed * 5 + i) * 0.16;
+          const cog = pm.mesh.getObjectByName('limbleCog');
+          if (cog) {
+            cog.rotation.z -= dt * 2.2; // Smooth gear spin!
+            cog.rotation.y = Math.sin(state.elapsed * 2.4 + i) * 0.35;
+            cog.position.y = 1.55 + Math.sin(state.elapsed * 5 + i) * 0.14;
           }
 
           if (!pm.done && Math.abs(pm.z) < 2.2 && Math.abs(t.x - LANES[pm.lane]) < 1.1) {
@@ -2100,7 +2652,7 @@
           }
         }
 
-        // Update Obstacles — ONE COLLISION ENDS THE RUN!
+        // Update Obstacles — ONE COLLISION ENDS THE RUN
         for (let i = state.obstacles.length - 1; i >= 0; i--) {
           const ob = state.obstacles[i];
           ob.z += dz;
@@ -2173,7 +2725,7 @@
       }
 
       // =========================================================================
-      // RAF LOOP (ANIMATES BOTH MENU PREVIEW & ACTIVE RUN)
+      // RAF LOOP
       // =========================================================================
       function scheduleLoop() {
         if (state.rafId !== null) {
